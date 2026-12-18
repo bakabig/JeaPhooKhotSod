@@ -3,7 +3,7 @@
 // ชีตจะถูกสร้างให้อัตโนมัติ: ออเดอร์, ประวัติ, ร้องเรียน
 
 const HEAD = {
-  'ออเดอร์': ['เวลาบันทึก', 'วัน', 'คิว', 'ชื่อลูกค้า', 'เบอร์', 'ตะกร้า', 'รายการ', 'ขนาด', 'วิธีทำ', 'น้ำหนัก (กก.)', 'ราคา/กก.', 'ราคา', 'คนรับออเดอร์'],
+  'ออเดอร์': ['เวลาบันทึก', 'วัน', 'คิว', 'ชื่อลูกค้า', 'เบอร์', 'ตะกร้า', 'รายการ', 'ขนาด', 'วิธีทำ', 'น้ำหนัก (กก.)', 'ราคา/กก.', 'ราคา', 'คนรับออเดอร์', 'สถานะ'],
   'ประวัติ': ['เวลา', 'วัน', 'ผู้ทำ', 'การกระทำ', 'รายละเอียด'],
   'ร้องเรียน': ['เวลา', 'วัน', 'คิว', 'ชื่อ', 'เบอร์', 'เรื่อง', 'รายละเอียด', 'การแก้ไข / คืนเงิน', 'ผู้ดูแล']
 };
@@ -25,15 +25,29 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const rows = JSON.parse(e.postData.contents);
-    const orders = [], logs = [];
+    const orders = [], logs = [], fixes = [];
     (Array.isArray(rows) ? rows : [rows]).forEach(function (x) {
       if (x.k === 'order') {
-        orders.push([new Date(x.t), x.day, x.q, x.name, "'" + (x.phone || ''), x.no, x.item, x.size, x.method, x.w, x.ppk, x.price, x.by]);
+        orders.push([new Date(x.t), "'" + x.day, x.q, x.name, "'" + (x.phone || ''), x.no, x.item, x.size, x.method, x.w, x.ppk, x.price, x.by, 'ปกติ']);
+      } else if (x.k === 'edit' || x.k === 'del') {
+        fixes.push(x);
       } else if (x.k === 'log') {
-        logs.push([new Date(x.t), x.day, x.by, x.act, x.detail]);
+        logs.push([new Date(x.t), "'" + x.day, x.by, x.act, x.detail]);
       }
     });
     if (orders.length) { const s = sheet_('ออเดอร์'); s.getRange(s.getLastRow() + 1, 1, orders.length, orders[0].length).setValues(orders); }
+    if (fixes.length) {
+      const s = sheet_('ออเดอร์'), v = s.getDataRange().getValues();
+      fixes.forEach(function (x) {
+        for (let r = v.length - 1; r >= 1; r--) {
+          if (String(v[r][1]) === String(x.day) && String(v[r][2]) === String(x.q) && String(v[r][5]) === String(x.no)) {
+            if (x.k === 'del') s.getRange(r + 1, 14).setValue('ลบ: ' + x.why);
+            else { s.getRange(r + 1, 8, 1, 2).setValues([[x.size, x.method]]); s.getRange(r + 1, 10, 1, 3).setValues([[x.w, x.ppk, x.price]]); s.getRange(r + 1, 14).setValue('แก้ไขแล้ว'); }
+            break;
+          }
+        }
+      });
+    }
     if (logs.length) { const s = sheet_('ประวัติ'); s.getRange(s.getLastRow() + 1, 1, logs.length, logs[0].length).setValues(logs); }
     return ContentService.createTextOutput('ok');
   } finally {

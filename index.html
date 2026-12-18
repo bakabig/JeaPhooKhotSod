@@ -19,8 +19,11 @@ h1{font-size:22px;margin:0;line-height:1.1}
 .cust input{font:inherit;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chips button{min-height:44px;font-size:14px}
 #pa{display:none}
-#delbox{position:fixed;inset:0;background:#000a;z-index:10;display:grid;place-items:end center;padding:16px}
-#delbox .box{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:480px}
+.modal{position:fixed;inset:0;background:#000a;z-index:10;display:grid;place-items:end center;padding:16px;overflow:auto}
+.modal input{width:100%;font:inherit;font-size:22px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}.chk input{width:22px!important;height:22px;margin:0!important}
+.adm{font-size:12px;background:var(--coral);color:#fff;border-radius:6px;padding:1px 6px;margin-left:6px}
+.modal .box{background:var(--card);border-radius:18px;padding:18px;width:100%;max-width:480px}
 .lg{font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}.lg span{color:var(--mute)}
 .hbs{display:flex;gap:8px}
 #report{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:20px 16px}
@@ -93,6 +96,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
     <div id="mlist"></div>
     <input id="nname" placeholder="ชื่อพนักงานใหม่" aria-label="ชื่อพนักงานใหม่">
     <input id="npin" type="password" inputmode="numeric" maxlength="4" placeholder="ตั้งรหัส 4 หลัก" aria-label="รหัสพนักงานใหม่">
+    <label class="chk"><input type="checkbox" id="nadm"> เป็นหัวหน้า (แก้/ลบรายการ จัดการพนักงานได้)</label>
     <button id="nadd" class="pr">+ เพิ่มพนักงาน</button><p class="err" id="nerr"></p>
     <p style="margin-top:20px">ลิงก์ Google Sheets (Web app URL จาก Apps Script)</p>
     <input id="surl" placeholder="https://script.google.com/macros/s/.../exec" aria-label="ลิงก์ Google Sheets" style="letter-spacing:0;font-size:15px">
@@ -128,7 +132,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   </section>
 </main>
 <div id="msg" role="status"></div>
-<div id="delbox" hidden><div class="box">
+<div id="gatebox" class="modal" hidden><div class="box">
+  <h2 class="lt">ต้องให้หัวหน้ายืนยัน</h2><p id="gatewhy"></p>
+  <input id="gpin" type="password" inputmode="numeric" maxlength="4" placeholder="รหัสหัวหน้า" aria-label="รหัสหัวหน้า"><p class="err" id="gerr"></p>
+  <button id="gno" style="width:100%;margin-top:8px">ยกเลิก</button>
+</div></div>
+<div id="editbox" class="modal" hidden><div class="box">
+  <h2 class="lt">แก้ตะกร้า <span id="ewhat"></span></h2>
+  <h2>ขนาด</h2><div class="grid three" id="esizes"></div>
+  <h2 style="margin-top:12px">วิธีทำ</h2><div class="grid" id="emeth"></div>
+  <h2 style="margin-top:12px">น้ำหนัก (กก.)</h2><input id="ew" inputmode="decimal" aria-label="น้ำหนักใหม่">
+  <div class="total"><span>ราคาใหม่</span><b id="eprice">0 ฿</b></div>
+  <button id="esave" class="add">บันทึกการแก้ไข</button>
+  <button id="eno" style="width:100%;margin-top:8px">ยกเลิก</button>
+</div></div>
+<div id="delbox" class="modal" hidden><div class="box">
   <h2 class="lt">ลบตะกร้า <span id="delwhat"></span></h2>
   <p>เลือกเหตุผล (จะถูกบันทึกไว้)</p>
   <div class="grid" id="delr"></div>
@@ -175,12 +193,16 @@ const SK="seafood-staff-v1";let staff=[];try{staff=JSON.parse(localStorage.getIt
 const saveS=()=>{try{localStorage.setItem(SK,JSON.stringify(staff))}catch(e){}};
 let me=null;try{me=sessionStorage.getItem("seafood-me")}catch(e){}
 if(!staff.some(x=>x.name===me))me=null;
+if(staff.length&&!staff.some(x=>x.admin)){staff[0].admin=true;saveS()}
+const isAdm=n=>staff.some(x=>x.name===n&&x.admin);
+let gcb=null;
+function gate(why,cb){if(!staff.some(x=>x.admin)||isAdm(me))return cb(me);gcb=cb;$("gatewhy").textContent=why;$("gpin").value="";$("gerr").textContent="";$("gatebox").hidden=false;$("gpin").focus()}
 let pick=null;
 function showLogin(){
   $("login").hidden=false;$("pinrow").hidden=true;pick=null;
-  $("slist").innerHTML=staff.length?staff.map((x,k)=>`<button data-st="${k}">${esc(x.name)}</button>`).join(""):'<p class="note">ยังไม่มีพนักงาน เพิ่มชื่อแรกด้านล่าง</p>';
-  $("mlist").innerHTML=staff.map((x,k)=>`<div class="mrow"><span>${esc(x.name)}</span><button data-rm="${k}">ลบ</button></div>`).join("");
-  $("mg").open=!staff.length;$("surl").value=SET.url;stat();
+  $("slist").innerHTML=staff.length?staff.map((x,k)=>`<button data-st="${k}">${esc(x.name)}${x.admin?'<span class="adm">หัวหน้า</span>':""}</button>`).join(""):'<p class="note">ยังไม่มีพนักงาน เพิ่มชื่อแรกด้านล่าง</p>';
+  $("mlist").innerHTML=staff.map((x,k)=>`<div class="mrow"><span>${esc(x.name)}${x.admin?'<span class="adm">หัวหน้า</span>':""}</span><button data-rm="${k}">ลบ</button></div>`).join("");
+  $("mg").open=!staff.length;$("nadm").checked=!staff.length;$("surl").value=SET.url;stat();
 }
 function login(n){me=n;log("เข้าระบบ",n);try{sessionStorage.setItem("seafood-me",n)}catch(e){}$("login").hidden=true;$("me").textContent="ผู้ทำบิล: "+n+" · ออก"}
 function report(){
@@ -227,7 +249,7 @@ function calc(){
 }
 function list(){
   const arr=cust().b;
-  $("list").innerHTML=arr.length?arr.map((b,k)=>`<div class="bk"><div><div class="t">#${b.no} ${esc(b.item)} ${esc(b.size)} · ${esc(b.method)}</div><div class="s">${b.w} กก. × ${b.ppk} ฿ · ${esc(b.time)} · <b style="color:${b.done?"#1a9b5c":"var(--coral)"}">${b.done?"ได้แล้ว":"รออยู่"}</b></div></div><b>${baht(b.price)}</b><div class="acts"><button data-x="${k}">${b.done?"ยังไม่ได้":"ได้แล้ว ✓"}</button><button class="pr" data-p="${k}">พิมพ์ตั๋ว</button><button data-d="${k}">ลบ</button></div></div>`).join(""):'<p class="note">ยังไม่มีตะกร้า</p>';
+  $("list").innerHTML=arr.length?arr.map((b,k)=>`<div class="bk"><div><div class="t">#${b.no} ${esc(b.item)} ${esc(b.size)} · ${esc(b.method)}</div><div class="s">${b.w} กก. × ${b.ppk} ฿ · ${esc(b.time)} · <b style="color:${b.done?"#1a9b5c":"var(--coral)"}">${b.done?"ได้แล้ว":"รออยู่"}</b></div></div><b>${baht(b.price)}</b><div class="acts"><button data-x="${k}">${b.done?"ยังไม่ได้":"ได้แล้ว ✓"}</button><button class="pr" data-p="${k}">พิมพ์ตั๋ว</button><button data-e="${k}">แก้</button><button data-d="${k}">ลบ</button></div></div>`).join(""):'<p class="note">ยังไม่มีตะกร้า</p>';
   $("tsum").textContent=baht(arr.reduce((a,b)=>a+b.price,0));
   const w=arr.filter(b=>!b.done).length;
   $("wait").textContent=arr.length?(w?`ยังรออยู่ ${w} จาก ${arr.length} ตะกร้า`:"ได้ครบทุกตะกร้าแล้ว"):"";
@@ -289,7 +311,19 @@ function out(cv,name){
   if(!dl){toast("ในแอป Claude สั่งพิมพ์ตรงไม่ได้ ใช้ลิงก์เว็บจริงแทน");return}
   cv.toBlob(blob=>dl.save({filename:name,data:blob}).then(()=>toast("ในแอป Claude พิมพ์ตรงไม่ได้ จึงบันทึกเป็นรูปให้แทน"),e=>toast(e&&e.code==="declined"?"ยกเลิกแล้ว":"บันทึกไม่สำเร็จ")),"image/png");
 }
-let delk=-1;
+let delk=-1,appr=null,ed=null;
+function openEdit(k){const b=cust().b[k],it=MENU.items.find(i=>i.name===b.item);ed={k,it,size:Math.max(0,it.sizes.findIndex(s=>s[0]===b.size)),method:(MENU.methods.find(m=>m.name===b.method)||MENU.methods[0]).id};
+  $("ewhat").textContent=`#${b.no} ${b.item}`;$("ew").value=b.w;drawEdit();$("editbox").hidden=false}
+function edCalc(){const[sz,ppk]=ed.it.sizes[ed.size],m=MENU.methods.find(x=>x.id===ed.method),w=parseFloat($("ew").value);return w>0?{size:sz,ppk,w,method:m.name,station:m.station,price:Math.round(w*ppk+m.extra)}:null}
+function drawEdit(){
+  $("esizes").innerHTML=ed.it.sizes.map((s,k)=>`<button class="pick ${ed.size===k?"on":""}" data-es="${k}">${s[0]}<small>${s[1]} ฿/กก.</small></button>`).join("");
+  $("emeth").innerHTML=MENU.methods.map(m=>`<button class="pick ${ed.method===m.id?"on":""}" data-em="${m.id}">${m.name}</button>`).join("");
+  const c=edCalc();$("eprice").textContent=c?baht(c.price):"–";$("esave").disabled=!c}
+function saveEdit(){const c=edCalc();if(!c)return;const u=cust(),b=u.b[ed.k];
+  const was=`${b.size} ${b.method} ${b.w}กก. ${b.price}฿`;Object.assign(b,c);save();render();$("editbox").hidden=true;
+  log("แก้ตะกร้า",`คิว ${u.q} #${b.no} ${b.item}: ${was} → ${b.size} ${b.method} ${b.w}กก. ${b.price}฿${appr&&appr!==me?" · อนุมัติโดย "+appr:""}`);
+  push({k:"edit",day:today(),q:u.q,no:b.no,size:b.size,method:b.method,w:b.w,ppk:b.ppk,price:b.price});toast("แก้แล้ว กดพิมพ์ตั๋วใหม่ได้")}
+
 $("delr").innerHTML=["ชั่งผิด","กดซ้ำ","ลูกค้ายกเลิก","ของหมด","อื่นๆ"].map(r=>`<button data-why="${r}">${r}</button>`).join("");
 const printTicket=k=>{const c=cust(),b=c.b[k];if(b)out(ticket(b,c),`q${c.q}-${b.no}.png`)};
 for(const w of[400,600,700])document.fonts.load(w+" 24px Prompt").catch(()=>{});
@@ -301,10 +335,10 @@ document.addEventListener("click",e=>{
   else if(t.dataset.m){st.method=t.dataset.m;render()}
   else if(t.dataset.c){db.cur=+t.dataset.c;save();$("prev").hidden=true;showCust()}
   else if(t.dataset.st!==undefined){pick=staff[+t.dataset.st];$("pinrow").hidden=false;$("pinwho").textContent="รหัสของ "+pick.name;$("pin").value="";$("perr").textContent="";$("pin").focus()}
-  else if(t.dataset.rm!==undefined){if(t.dataset.sure){log("ลบพนักงาน",staff[+t.dataset.rm].name);staff.splice(+t.dataset.rm,1);saveS();showLogin()}else{t.dataset.sure=1;t.textContent="กดอีกครั้งเพื่อลบ"}}
+  else if(t.dataset.rm!==undefined){if(t.dataset.sure){const k=+t.dataset.rm;if(staff[k].admin&&staff.filter(x=>x.admin).length===1){$("nerr").textContent="ต้องมีหัวหน้าอย่างน้อย 1 คน";return}log("ลบพนักงาน",staff[k].name);staff.splice(k,1);saveS();showLogin()}else{t.dataset.sure=1;t.textContent="กดอีกครั้งเพื่อลบ"}}
   else if(t.id==="nadd"){const n=$("nname").value.trim(),p=$("npin").value;
     if(!n)$("nerr").textContent="ใส่ชื่อก่อน";else if(!/^\d{4}$/.test(p))$("nerr").textContent="รหัสต้องเป็นตัวเลข 4 หลัก";else if(staff.some(x=>x.name===n))$("nerr").textContent="มีชื่อนี้แล้ว";
-    else{staff.push({name:n,pin:p});saveS();log("เพิ่มพนักงาน",n);$("nname").value="";$("npin").value="";$("nerr").textContent="";showLogin()}}
+    else{const a=$("nadm").checked||!staff.length;staff.push({name:n,pin:p,admin:a});saveS();log("เพิ่มพนักงาน",n+(a?" (หัวหน้า)":""));$("nadm").checked=false;$("nname").value="";$("npin").value="";$("nerr").textContent="";showLogin()}}
   else if(t.id==="me"){me=null;try{sessionStorage.removeItem("seafood-me")}catch(e){}showLogin()}
   else if(t.id==="rep"){$("rday").value="";report();$("report").hidden=false}
   else if(t.id==="rclose")$("report").hidden=true;
@@ -319,12 +353,21 @@ document.addEventListener("click",e=>{
   else if(t.dataset.p!==undefined)printTicket(+t.dataset.p);
   else if(t.dataset.x!==undefined){const u=cust(),b=u.b[+t.dataset.x];b.done=!b.done;save();render();log(b.done?"ได้แล้ว":"ยกเลิกได้แล้ว",`คิว ${u.q} ตะกร้า #${b.no} ${b.item} ${b.size}`)}
   else if(t.id==="sumprint"){const c=cust();out(summary(c),`q${c.q}-summary.png`)}
-  else if(t.dataset.d!==undefined){delk=+t.dataset.d;const b=cust().b[delk];$("delwhat").textContent=`#${b.no} ${b.item} ${b.size} ${baht(b.price)}`;$("delbox").hidden=false}
-  else if(t.dataset.why){const u=cust(),b=u.b[delk];if(b){u.b.splice(delk,1);save();render();log("ลบตะกร้า",`คิว ${u.q} #${b.no} ${b.item} ${b.size} ${b.w}กก. ${b.price}฿ · เหตุผล: ${t.dataset.why}`)}$("delbox").hidden=true}
+  else if(t.dataset.d!==undefined){const k=+t.dataset.d,b=cust().b[k];gate(`ลบตะกร้า #${b.no} ${b.item} ${b.size}`,a=>{delk=k;appr=a;$("delwhat").textContent=`#${b.no} ${b.item} ${b.size} ${baht(b.price)}`;$("delbox").hidden=false})}
+  else if(t.dataset.e!==undefined){const k=+t.dataset.e,b=cust().b[k];gate(`แก้ตะกร้า #${b.no} ${b.item} ${b.size}`,a=>{appr=a;openEdit(k)})}
+  else if(t.dataset.es!==undefined){ed.size=+t.dataset.es;drawEdit()}
+  else if(t.dataset.em){ed.method=t.dataset.em;drawEdit()}
+  else if(t.id==="esave"){saveEdit()}
+  else if(t.id==="eno")$("editbox").hidden=true;
+  else if(t.id==="gno")$("gatebox").hidden=true;
+  else if(t.dataset.why){const u=cust(),b=u.b[delk];if(b){u.b.splice(delk,1);save();render();log("ลบตะกร้า",`คิว ${u.q} #${b.no} ${b.item} ${b.size} ${b.w}กก. ${b.price}฿ · เหตุผล: ${t.dataset.why}${appr&&appr!==me?" · อนุมัติโดย "+appr:""}`);push({k:"del",day:today(),q:u.q,no:b.no,why:t.dataset.why})}$("delbox").hidden=true}
   else if(t.id==="delno")$("delbox").hidden=true;
   else if(t.id==="ssave"){const v=$("surl").value.trim();if(v&&!/^https:\/\/script\.google\.com\//.test(v)){$("sstat").textContent="ลิงก์ต้องขึ้นต้นด้วย https://script.google.com/";return}SET.url=v;sv("seafood-settings-v1",SET);log("ตั้งลิงก์ Google Sheets",v?"ตั้งค่า":"ลบลิงก์");stat()}
 });
 $("weight").addEventListener("input",calc);
+$("ew").addEventListener("input",drawEdit);
+$("gpin").addEventListener("input",e=>{const v=e.target.value;if(v.length<4)return;const a=staff.find(x=>x.admin&&x.pin===v);if(a){$("gatebox").hidden=true;const f=gcb;gcb=null;f&&f(a.name)}else{$("gerr").textContent="รหัสไม่ถูก";e.target.value=""}});
+$("mg").addEventListener("toggle",()=>{if($("mg").open&&staff.some(x=>x.admin)&&!$("mg").dataset.ok){$("mg").open=false;gate("จัดการพนักงานและตั้งค่า",a=>{$("mg").dataset.ok=1;$("mg").open=true;setTimeout(()=>delete $("mg").dataset.ok,60000)})}});
 $("pin").addEventListener("input",e=>{const v=e.target.value;if(v.length<4||!pick)return;if(v===pick.pin)login(pick.name);else{$("perr").textContent="รหัสไม่ถูก";e.target.value=""}});
 $("cname").addEventListener("input",e=>{cust().name=e.target.value.trim();save();render()});
 $("cphone").addEventListener("input",e=>{cust().phone=e.target.value.trim();save();render()});
