@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "note": "เมนูทดลอง ราคาต่อกิโล แก้ไขได้ ค่าเผาและค่าทอดฟรี",
+  "stations": {
+    "grill": "เตาเผา",
+    "fry": "จุดทอด"
+  },
+  "cooking_methods": [
+    {
+      "id": "grill",
+      "name": "เผา",
+      "extra_price": 0,
+      "station": "grill"
+    },
+    {
+      "id": "fry",
+      "name": "ทอด",
+      "extra_price": 0,
+      "station": "fry"
+    }
+  ],
+  "items": [
+    {
+      "id": "squid_hom",
+      "name": "ปลาหมึกหอม",
+      "unit": "kg",
+      "methods": [
+        "grill",
+        "fry"
+      ],
+      "sizes": [
+        {
+          "name": "เล็ก",
+          "price_per_kg": 250
+        },
+        {
+          "name": "ใหญ่",
+          "price_per_kg": 300
+        }
+      ]
+    },
+    {
+      "id": "squid_kluay",
+      "name": "ปลาหมึกกล้วย",
+      "unit": "kg",
+      "methods": [
+        "grill",
+        "fry"
+      ],
+      "sizes": [
+        {
+          "name": "เล็ก",
+          "price_per_kg": 300
+        },
+        {
+          "name": "ใหญ่",
+          "price_per_kg": 350
+        }
+      ]
+    },
+    {
+      "id": "shrimp",
+      "name": "กุ้ง",
+      "unit": "kg",
+      "methods": [
+        "grill",
+        "fry"
+      ],
+      "sizes": [
+        {
+          "name": "เล็ก",
+          "price_per_kg": 250
+        },
+        {
+          "name": "กลาง",
+          "price_per_kg": 350
+        },
+        {
+          "name": "ใหญ่",
+          "price_per_kg": 450
+        }
+      ]
+    },
+    {
+      "id": "crab",
+      "name": "ปู",
+      "unit": "kg",
+      "methods": [
+        "grill",
+        "fry"
+      ],
+      "sizes": [
+        {
+          "name": "เล็ก",
+          "price_per_kg": 450
+        },
+        {
+          "name": "กลาง",
+          "price_per_kg": 550
+        },
+        {
+          "name": "ใหญ่",
+          "price_per_kg": 650
+        }
+      ]
+    }
+  ]
+}
