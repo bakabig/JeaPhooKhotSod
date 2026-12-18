@@ -19,6 +19,15 @@ h1{font-size:22px;margin:0;line-height:1.1}
 .cust input{font:inherit;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chips button{min-height:44px;font-size:14px}
 #pa{display:none}
+.who{min-height:32px;padding:2px 10px;margin-top:4px;background:transparent;color:#cfe6f5;border:1px solid #ffffff55;font-size:14px}
+#login{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:24px 16px}
+#login .box{max-width:480px;margin:0 auto}.lt{font-size:26px;color:var(--ink);margin:0 0 16px}
+#login input{width:100%;font:inherit;font-size:22px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin-top:8px;letter-spacing:.2em}
+#nname{letter-spacing:0!important}
+#login input::placeholder{letter-spacing:0}#slist .note{grid-column:1/-1}
+#mg{margin-top:24px}#mg summary{cursor:pointer;color:var(--mute);min-height:44px;line-height:44px}#mg .pr{width:100%;margin-top:8px}
+.mrow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.err{color:var(--coral);min-height:1.2em;margin:6px 0 0}
 [hidden]{display:none!important}
 @media print{@page{size:58mm auto;margin:0}body>*{display:none!important}#pa{display:block!important}#pa canvas{width:58mm;height:auto;display:block}}
 main{max-width:640px;margin:0 auto;padding:16px}
@@ -50,9 +59,20 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
 </head>
 <body>
 <header>
-  <h1>รับออเดอร์</h1>
+  <div><h1>รับออเดอร์</h1><button id="me" class="who">–</button></div>
   <button id="newc" class="hb">+ ลูกค้าใหม่</button>
 </header>
+<div id="login" hidden><div class="box">
+  <h2 class="lt">ใครกำลังทำบิล?</h2>
+  <div class="grid" id="slist"></div>
+  <div id="pinrow" hidden><p id="pinwho"></p><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="รหัส 4 หลัก" aria-label="รหัส"><p class="err" id="perr"></p></div>
+  <details id="mg"><summary>จัดการพนักงาน</summary>
+    <div id="mlist"></div>
+    <input id="nname" placeholder="ชื่อพนักงานใหม่" aria-label="ชื่อพนักงานใหม่">
+    <input id="npin" type="password" inputmode="numeric" maxlength="4" placeholder="ตั้งรหัส 4 หลัก" aria-label="รหัสพนักงานใหม่">
+    <button id="nadd" class="pr">+ เพิ่มพนักงาน</button><p class="err" id="nerr"></p>
+  </details>
+</div></div>
 <main>
   <section>
     <h2>ลูกค้า</h2>
@@ -104,6 +124,18 @@ const baht=n=>Math.round(n).toLocaleString("th-TH")+" ฿";
 const toast=t=>{const m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(m._t);m._t=setTimeout(()=>m.style.display="none",2600)};
 const tm=()=>new Date().toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 function newCust(){const q=db.cs.length?db.cs[db.cs.length-1].q+1:1;db.cs.push({q,name:"",phone:"",b:[]});db.cur=q;save();showCust()}
+const SK="seafood-staff-v1";let staff=[];try{staff=JSON.parse(localStorage.getItem(SK)||"[]")}catch(e){}
+const saveS=()=>{try{localStorage.setItem(SK,JSON.stringify(staff))}catch(e){}};
+let me=null;try{me=sessionStorage.getItem("seafood-me")}catch(e){}
+if(!staff.some(x=>x.name===me))me=null;
+let pick=null;
+function showLogin(){
+  $("login").hidden=false;$("pinrow").hidden=true;pick=null;
+  $("slist").innerHTML=staff.length?staff.map((x,k)=>`<button data-st="${k}">${esc(x.name)}</button>`).join(""):'<p class="note">ยังไม่มีพนักงาน เพิ่มชื่อแรกด้านล่าง</p>';
+  $("mlist").innerHTML=staff.map((x,k)=>`<div class="mrow"><span>${esc(x.name)}</span><button data-rm="${k}">ลบ</button></div>`).join("");
+  $("mg").open=!staff.length;
+}
+function login(n){me=n;try{sessionStorage.setItem("seafood-me",n)}catch(e){}$("login").hidden=true;$("me").textContent="ผู้ทำบิล: "+n+" · ออก"}
 const cust=()=>db.cs.find(c=>c.q===db.cur);
 const who=c=>`คิว ${c.q}${c.name?" "+c.name:""}`;
 const ph=c=>c.phone?" โทร "+c.phone:"";
@@ -145,7 +177,7 @@ function summary(c){
   const L=[["c",36,"คิว "+c.q,700]];
   if(c.name)L.push(["c",26,c.name,600]);
   if(c.phone)L.push(["c",22,"โทร "+c.phone,400]);
-  L.push(["c",20,tm(),400],["hr"],["c",24,"รายการที่สั่ง",600]);
+  L.push(["c",20,tm()+(me?" · "+me:""),400],["hr"],["c",24,"รายการที่สั่ง",600]);
   for(const b of arr){
     L.push(["l",24,`#${b.no} ${b.item} ${b.size} ${b.method}`,600]);
     L.push(["lr",22,`  ${b.w} กก. · ${b.done?"ได้แล้ว":"รออยู่"}`,baht(b.price)]);
@@ -158,7 +190,7 @@ function ticket(b,c){
   return draw([
     ["c",36,`คิว ${c.q}  ตะกร้า #${b.no}`,700],
     ...(c.name?[["c",24,c.name+ph(c),600]]:c.phone?[["c",22,"โทร "+c.phone,400]]:[]),
-    ["c",20,b.time,400],["hr"],
+    ["c",20,b.time+(b.by?" · "+b.by:""),400],["hr"],
     ["c",56,b.method,700],["c",22,"ส่ง: "+b.station,600],["hr"],
     ["l",30,b.item,700],["l",26,"ขนาด "+b.size,400],["l",26,`น้ำหนัก ${b.w} กก.`,400],
     ["l",22,`${b.ppk} ฿/กก.`,400],["hr"],["r",34,baht(b.price),700],["gap"]]);
@@ -200,10 +232,16 @@ document.addEventListener("click",e=>{
   else if(t.dataset.s!==undefined){st.size=+t.dataset.s;render()}
   else if(t.dataset.m){st.method=t.dataset.m;render()}
   else if(t.dataset.c){db.cur=+t.dataset.c;save();$("prev").hidden=true;showCust()}
+  else if(t.dataset.st!==undefined){pick=staff[+t.dataset.st];$("pinrow").hidden=false;$("pinwho").textContent="รหัสของ "+pick.name;$("pin").value="";$("perr").textContent="";$("pin").focus()}
+  else if(t.dataset.rm!==undefined){if(t.dataset.sure){staff.splice(+t.dataset.rm,1);saveS();showLogin()}else{t.dataset.sure=1;t.textContent="กดอีกครั้งเพื่อลบ"}}
+  else if(t.id==="nadd"){const n=$("nname").value.trim(),p=$("npin").value;
+    if(!n)$("nerr").textContent="ใส่ชื่อก่อน";else if(!/^\d{4}$/.test(p))$("nerr").textContent="รหัสต้องเป็นตัวเลข 4 หลัก";else if(staff.some(x=>x.name===n))$("nerr").textContent="มีชื่อนี้แล้ว";
+    else{staff.push({name:n,pin:p});saveS();$("nname").value="";$("npin").value="";$("nerr").textContent="";showLogin()}}
+  else if(t.id==="me"){me=null;try{sessionStorage.removeItem("seafood-me")}catch(e){}showLogin()}
   else if(t.id==="newc"){newCust();toast("เริ่มลูกค้าใหม่ คิว "+db.cur)}
   else if(t.id==="add"){
     const c=current();if(!c)return;const arr=cust().b;
-    c.no=arr.length?arr[arr.length-1].no+1:1;c.time=tm();
+    c.no=arr.length?arr[arr.length-1].no+1:1;c.time=tm();c.by=me||"";
     arr.push(c);save();$("weight").value="";render();
     printTicket(arr.length-1);
   }
@@ -213,8 +251,10 @@ document.addEventListener("click",e=>{
   else if(t.dataset.d!==undefined){cust().b.splice(+t.dataset.d,1);save();render();$("prev").hidden=true}
 });
 $("weight").addEventListener("input",calc);
+$("pin").addEventListener("input",e=>{const v=e.target.value;if(v.length<4||!pick)return;if(v===pick.pin)login(pick.name);else{$("perr").textContent="รหัสไม่ถูก";e.target.value=""}});
 $("cname").addEventListener("input",e=>{cust().name=e.target.value.trim();save();render()});
 $("cphone").addEventListener("input",e=>{cust().phone=e.target.value.trim();save();render()});
+if(me)login(me);else showLogin();
 if(!db.cs.length)newCust();else{if(!cust())db.cur=db.cs[db.cs.length-1].q;showCust()}
 if(inClaude)window.claude.use?.("downloads").then(d=>{dl=d}).catch(()=>{});
 }
