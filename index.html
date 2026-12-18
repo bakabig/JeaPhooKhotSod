@@ -19,6 +19,16 @@ h1{font-size:22px;margin:0;line-height:1.1}
 .cust input{font:inherit;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chips button{min-height:44px;font-size:14px}
 #pa{display:none}
+.hbs{display:flex;gap:8px}
+#report{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:20px 16px}
+#report .box{max-width:640px;margin:0 auto}.rh{display:flex;justify-content:space-between;align-items:center}
+#rday{width:100%;font:inherit;font-size:18px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin:8px 0 14px}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}.kpi b{display:block;font-size:22px;color:var(--coral)}.kpi span{font-size:13px;color:var(--mute)}
+.kpi div:first-child{grid-column:1/-1;background:var(--sea);color:#fff;border:0}.kpi div:first-child b{font-size:36px;color:#fff}.kpi div:first-child span{color:#cfe6f5}
+#report h3{font-size:16px;margin:20px 0 6px}
+.bar{padding:8px 0;border-bottom:1px solid var(--line)}.bar .r{display:flex;justify-content:space-between;gap:8px}.bar .r span{color:var(--mute);font-size:14px}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--coral);margin-top:6px}
 .who{min-height:32px;padding:2px 10px;margin-top:4px;background:transparent;color:#cfe6f5;border:1px solid #ffffff55;font-size:14px}
 #login{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:24px 16px}
 #login .box{max-width:480px;margin:0 auto}.lt{font-size:26px;color:var(--ink);margin:0 0 16px}
@@ -60,8 +70,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
 <body>
 <header>
   <div><h1>รับออเดอร์</h1><button id="me" class="who">–</button></div>
-  <button id="newc" class="hb">+ ลูกค้าใหม่</button>
+  <div class="hbs"><button id="rep" class="hb">สรุปยอด</button><button id="newc" class="hb">+ ลูกค้าใหม่</button></div>
 </header>
+<div id="report" hidden><div class="box">
+  <div class="rh"><h2 class="lt">สรุปยอดขาย</h2><button id="rclose">ปิด</button></div>
+  <select id="rday" aria-label="เลือกวัน"></select>
+  <div class="kpi" id="kpi"></div>
+  <h3>แยกตามชนิด</h3><div id="ritems"></div>
+  <h3>แยกตามขนาด</h3><div id="rsizes"></div>
+  <h3>แยกตามคนรับออเดอร์</h3><div id="rstaff"></div>
+  <p class="note">นับทุกตะกร้าที่บันทึกในมือถือเครื่องนี้</p>
+</div></div>
 <div id="login" hidden><div class="box">
   <h2 class="lt">ใครกำลังทำบิล?</h2>
   <div class="grid" id="slist"></div>
@@ -118,7 +137,8 @@ const st={item:null,size:null,method:"grill"};
 const KEY="seafood-queue-v1";
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
 let db={day:today(),cs:[],cur:0};
-try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&o.day===today())db=o}catch(e){}
+const HK="seafood-history-v1";let hist={};try{hist=JSON.parse(localStorage.getItem(HK)||"{}")}catch(e){}
+try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&o.day===today())db=o;else if(o&&o.cs&&o.cs.some(c=>c.b.length)){hist[o.day]=o.cs;localStorage.setItem(HK,JSON.stringify(hist))}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 const baht=n=>Math.round(n).toLocaleString("th-TH")+" ฿";
 const toast=t=>{const m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(m._t);m._t=setTimeout(()=>m.style.display="none",2600)};
@@ -136,6 +156,20 @@ function showLogin(){
   $("mg").open=!staff.length;
 }
 function login(n){me=n;try{sessionStorage.setItem("seafood-me",n)}catch(e){}$("login").hidden=true;$("me").textContent="ผู้ทำบิล: "+n+" · ออก"}
+function report(){
+  const days=[today(),...Object.keys(hist).filter(d=>d!==today()).sort((a,b)=>new Date(b)-new Date(a))];
+  const sel=$("rday");const cur=sel.value||today();
+  sel.innerHTML=days.map(d=>`<option value="${d}" ${d===cur?"selected":""}>${d===today()?"วันนี้":new Date(d).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"numeric"})}</option>`).join("");
+  const cs=(sel.value===today()?db.cs:hist[sel.value])||[];
+  const bs=cs.flatMap(c=>c.b),tot=bs.reduce((a,b)=>a+b.price,0),kg=bs.reduce((a,b)=>a+b.w,0);
+  $("kpi").innerHTML=`<div><span>ยอดขายรวม</span><b>${baht(tot)}</b></div><div><span>ลูกค้า</span><b>${cs.filter(c=>c.b.length).length}</b></div><div><span>ตะกร้า</span><b>${bs.length}</b></div><div><span>น้ำหนักรวม</span><b>${+kg.toFixed(2)} กก.</b></div>`;
+  const grp=f=>{const m={};for(const b of bs){const k=f(b);m[k]=m[k]||{n:0,w:0,p:0};m[k].n++;m[k].w+=b.w;m[k].p+=b.price}return Object.entries(m).sort((a,b)=>b[1].p-a[1].p)};
+  const rows=g=>{const mx=Math.max(1,...g.map(x=>x[1].p));return g.length?g.map(([k,v])=>`<div class="bar"><div class="r"><b>${esc(k)}</b><b>${baht(v.p)}</b></div><div class="r"><span>${+v.w.toFixed(2)} กก. · ${v.n} ตะกร้า</span></div><i style="width:${v.p/mx*100}%"></i></div>`).join(""):'<p class="note">ยังไม่มียอด</p>'};
+  $("ritems").innerHTML=rows(grp(b=>b.item));
+  $("rsizes").innerHTML=rows(grp(b=>b.item+" "+b.size));
+  $("rstaff").innerHTML=rows(grp(b=>b.by||"ไม่ระบุ"));
+}
+$("rday").addEventListener("change",report);
 const cust=()=>db.cs.find(c=>c.q===db.cur);
 const who=c=>`คิว ${c.q}${c.name?" "+c.name:""}`;
 const ph=c=>c.phone?" โทร "+c.phone:"";
@@ -238,6 +272,8 @@ document.addEventListener("click",e=>{
     if(!n)$("nerr").textContent="ใส่ชื่อก่อน";else if(!/^\d{4}$/.test(p))$("nerr").textContent="รหัสต้องเป็นตัวเลข 4 หลัก";else if(staff.some(x=>x.name===n))$("nerr").textContent="มีชื่อนี้แล้ว";
     else{staff.push({name:n,pin:p});saveS();$("nname").value="";$("npin").value="";$("nerr").textContent="";showLogin()}}
   else if(t.id==="me"){me=null;try{sessionStorage.removeItem("seafood-me")}catch(e){}showLogin()}
+  else if(t.id==="rep"){$("rday").value="";report();$("report").hidden=false}
+  else if(t.id==="rclose")$("report").hidden=true;
   else if(t.id==="newc"){newCust();toast("เริ่มลูกค้าใหม่ คิว "+db.cur)}
   else if(t.id==="add"){
     const c=current();if(!c)return;const arr=cust().b;
