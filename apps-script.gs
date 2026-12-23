@@ -1,10 +1,14 @@
 // วางโค้ดนี้ใน Google Sheets > ส่วนขยาย > Apps Script
 // แล้ว Deploy เป็น Web app (Execute as: Me, Who has access: Anyone)
-// ชีตจะถูกสร้างให้อัตโนมัติ: ออเดอร์, ประวัติ, ร้องเรียน
+// ชีตจะถูกสร้างให้อัตโนมัติ: ออเดอร์, ประวัติ, ร้องเรียน, เมนู
+
+// รหัสร้าน: ใช้ตอนบันทึกเมนูจากแอป เปลี่ยนเป็นรหัสของคุณเอง (อย่างน้อย 6 ตัว) ก่อน Deploy
+const SHOP_KEY = 'เปลี่ยนรหัสนี้';
 
 const HEAD = {
   'ออเดอร์': ['เวลาบันทึก', 'วัน', 'คิว', 'ชื่อลูกค้า', 'เบอร์', 'ตะกร้า', 'รายการ', 'ขนาด', 'วิธีทำ', 'น้ำหนัก (กก.)', 'ราคา/กก.', 'ราคา', 'คนรับออเดอร์', 'สถานะ'],
   'ประวัติ': ['เวลา', 'วัน', 'ผู้ทำ', 'การกระทำ', 'รายละเอียด'],
+  'เมนู': ['รายการ', 'ขนาด', 'ราคา/กก.', '', 'วิธีทำ', 'ค่าทำ', 'ส่งไปที่'],
   'ร้องเรียน': ['เวลา', 'วัน', 'คิว', 'ชื่อ', 'เบอร์', 'เรื่อง', 'รายละเอียด', 'การแก้ไข / คืนเงิน', 'ผู้ดูแล']
 };
 
@@ -25,6 +29,7 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const rows = JSON.parse(e.postData.contents);
+    if (rows && rows.k === 'menu') return saveMenu_(rows);
     const orders = [], logs = [], fixes = [];
     (Array.isArray(rows) ? rows : [rows]).forEach(function (x) {
       if (x.k === 'order') {
@@ -56,8 +61,34 @@ function doPost(e) {
 }
 
 // หน้าแบบฟอร์มที่ลูกค้าเปิดจาก QR code บนใบรวม
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function saveMenu_(x) {
+  if (SHOP_KEY === 'เปลี่ยนรหัสนี้' || String(SHOP_KEY).length < 6) return json_({ ok: false, err: 'ยังไม่ได้ตั้งรหัสร้านในโค้ด Apps Script' });
+  if (x.key !== SHOP_KEY) return json_({ ok: false, err: 'รหัสร้านไม่ถูกต้อง' });
+  const m = x.menu;
+  if (!m || !Array.isArray(m.items) || !Array.isArray(m.methods) || !m.items.length || !m.methods.length) return json_({ ok: false, err: 'เมนูไม่ถูกต้อง' });
+  const txt = JSON.stringify({ updated: String(m.updated || new Date().toISOString()), methods: m.methods, items: m.items });
+  if (txt.length > 8000) return json_({ ok: false, err: 'เมนูยาวเกินไป' });
+  PropertiesService.getScriptProperties().setProperty('MENU', txt);
+  const sh = sheet_('เมนู');
+  sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 7).clearContent();
+  const rows = [];
+  m.items.forEach(function (it) { it.sizes.forEach(function (z) { rows.push([it.name, z[0], z[1]]); }); });
+  if (rows.length) sh.getRange(2, 1, rows.length, 3).setValues(rows);
+  const mr = m.methods.map(function (q) { return [q.name, q.extra, q.station]; });
+  sh.getRange(2, 5, mr.length, 3).setValues(mr);
+  return json_({ ok: true });
+}
+
 function doGet(e) {
   const p = e.parameter || {};
+  if (p.menu) {
+    const t = PropertiesService.getScriptProperties().getProperty('MENU');
+    return json_(t ? JSON.parse(t) : {});
+  }
   const t = HtmlService.createTemplate(FORM_HTML);
   t.q = p.q || '';
   t.d = p.d || '';

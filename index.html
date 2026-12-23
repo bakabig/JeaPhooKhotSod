@@ -110,7 +110,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
     <div class="grid" id="pmode"></div>
     <p style="margin-top:20px">ลิงก์ Google Sheets (Web app URL จาก Apps Script)</p>
     <input id="surl" placeholder="https://script.google.com/macros/s/.../exec" aria-label="ลิงก์ Google Sheets" style="letter-spacing:0;font-size:15px">
-    <button id="ssave" class="pr">บันทึกลิงก์</button><p class="note" id="sstat"></p>
+    <input id="skey" type="password" placeholder="รหัสร้าน (ใส่เฉพาะเครื่องที่แก้เมนู)" aria-label="รหัสร้าน" style="letter-spacing:0;font-size:15px;margin-top:8px">
+    <button id="ssave" class="pr">บันทึก</button><p class="note" id="sstat"></p>
+    <button id="slink" style="width:100%;margin-top:8px">คัดลอกลิงก์ตั้งค่าสำหรับมือถือเครื่องอื่น</button>
   </details>
 </div></div>
 <main>
@@ -151,7 +153,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   <p class="err" id="merr"></p>
   <button id="msave" class="add">บันทึกเมนู</button>
   <div id="ghbox" class="mi" style="margin-top:14px" hidden>
-    <b>ส่งเมนูนี้ให้ทุกเครื่อง (ผ่าน GitHub)</b>
+    <b>ทางสำรอง: ส่งเมนูผ่าน GitHub</b>
     <p class="note">1. กดคัดลอก 2. เปิดหน้าแก้ไฟล์ 3. ลบข้อความเดิมทั้งหมด วางของใหม่ 4. กด Commit changes แล้วรอ 1 ถึง 2 นาที ทุกเครื่องจะได้เมนูใหม่ตอนเปิดหน้าเว็บ</p>
     <button id="ghcopy" class="pr" style="width:100%">1. คัดลอกเมนู</button>
     <a class="ghl" href="https://github.com/bakabig/JeaPhooKhotSod/edit/main/menu.json" target="_blank" rel="noopener">2. เปิดหน้าแก้ไฟล์ใน GitHub</a>
@@ -236,7 +238,7 @@ function showLogin(){
   $("slist").innerHTML=staff.length?staff.map((x,k)=>`<button data-st="${k}">${esc(x.name)}${x.admin?'<span class="adm">หัวหน้า</span>':""}</button>`).join(""):'<p class="note">ยังไม่มีพนักงาน เพิ่มชื่อแรกด้านล่าง</p>';
   $("mlist").innerHTML=staff.map((x,k)=>`<div class="mrow"><span>${esc(x.name)}${x.admin?'<span class="adm">หัวหน้า</span>':""}</span><button data-rm="${k}">ลบ</button></div>`).join("");
   $("pmode").innerHTML=[["rawbt","RawBT (เครื่องพิมพ์ใบเสร็จ)"],["system","หน้าพิมพ์ของ Android"]].map(([k,l])=>`<button class="pick ${(useRaw()?"rawbt":"system")===k?"on":""}" data-pm="${k}">${l}</button>`).join("");
-  $("mg").open=!staff.length;$("nadm").checked=!staff.length;$("surl").value=SET.url;stat();
+  $("mg").open=!staff.length;$("nadm").checked=!staff.length;$("surl").value=SET.url;$("skey").value=SET.key||"";stat();
 }
 function login(n){me=n;log("เข้าระบบ",n);try{sessionStorage.setItem("seafood-me",n)}catch(e){}$("login").hidden=true;$("me").textContent="ผู้ทำบิล: "+n+" · ออก"}
 function report(){
@@ -356,6 +358,14 @@ function out(cv,name){
   cv.toBlob(blob=>dl.save({filename:name,data:blob}).then(()=>toast("ในแอป Claude พิมพ์ตรงไม่ได้ จึงบันทึกเป็นรูปให้แทน"),e=>toast(e&&e.code==="declined"?"ยกเลิกแล้ว":"บันทึกไม่สำเร็จ")),"image/png");
 }
 let delk=-1,appr=null,ed=null,mw=null;
+function pushMenu(r){
+  const fall=m=>{$("merr").textContent=m;$("ghbox").hidden=false;$("menubox").hidden=false;$("ghbox").scrollIntoView({behavior:"smooth"})};
+  if(!SET.url)return fall("บันทึกในเครื่องนี้แล้ว ยังไม่ได้ต่อ Google Sheets จึงยังไม่ถึงเครื่องอื่น");
+  if(!SET.key)return fall("บันทึกในเครื่องนี้แล้ว ใส่ \"รหัสร้าน\" ในตั้งค่าก่อน จึงจะส่งให้เครื่องอื่นได้");
+  toast("กำลังส่งเมนู...");
+  fetch(SET.url,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({k:"menu",key:SET.key,menu:{updated:r.updated,methods:r.methods,items:r.items}})})
+    .then(x=>x.json()).then(j=>{if(j&&j.ok){try{localStorage.setItem("seafood-menu-gh",r.updated);localStorage.removeItem("seafood-menu-local")}catch(e){}$("menubox").hidden=true;toast("บันทึกแล้ว ทุกเครื่องจะได้เมนูนี้ตอนเปิดแอป")}else fall("ส่งไม่สำเร็จ: "+((j&&j.err)||"ไม่ทราบสาเหตุ"))})
+    .catch(()=>fall("ส่งไม่สำเร็จ (เน็ตหลุด?) เมนูยังอยู่ในเครื่องนี้ ลองกดบันทึกอีกครั้ง"))}
 function openMenu(){mw=JSON.parse(JSON.stringify(MENU));let l=null;try{l=localStorage.getItem("seafood-menu-local")}catch(e){}$("ghbox").hidden=!l;$("merr").textContent="";drawMenu();$("menubox").hidden=false}
 function drawMenu(){
   const v=x=>esc(x??"");
@@ -432,7 +442,7 @@ document.addEventListener("click",e=>{
   else if(t.id==="maddm"){mw.methods.push({name:"",extra:0,station:""});drawMenu()}
   else if(t.dataset.madds!==undefined){mw.items[+t.dataset.madds].sizes.push(["",""]);drawMenu()}
   else if(t.dataset.mx){const p=t.dataset.mx.split(".");if(p[0]==="i")mw.items.splice(+p[1],1);else if(p[0]==="s")mw.items[+p[1]].sizes.splice(+p[2],1);else mw.methods.splice(+p[1],1);drawMenu()}
-  else if(t.id==="msave"){const r=cleanMenu(mw);if(typeof r==="string"){$("merr").textContent=r;return}r.updated=new Date().toISOString();applyMenu(r,"แก้เมนู"+(appr&&appr!==me?" (อนุมัติโดย "+appr+")":""));try{localStorage.setItem("seafood-menu-local","1")}catch(e){}$("ghbox").hidden=false;$("ghbox").scrollIntoView({behavior:"smooth"});toast("บันทึกในเครื่องนี้แล้ว อย่าลืมส่งขึ้น GitHub")}
+  else if(t.id==="msave"){const r=cleanMenu(mw);if(typeof r==="string"){$("merr").textContent=r;return}r.updated=new Date().toISOString();applyMenu(r,"แก้เมนู"+(appr&&appr!==me?" (อนุมัติโดย "+appr+")":""));try{localStorage.setItem("seafood-menu-local","1")}catch(e){}pushMenu(r)}
   else if(t.id==="ghcopy"){const j=JSON.stringify({updated:MENU.updated||new Date().toISOString(),methods:MENU.methods,items:MENU.items},null,1);navigator.clipboard?.writeText(j).then(()=>toast("คัดลอกแล้ว ไปวางใน GitHub ได้เลย"),()=>{$("mcode").value=j;toast("คัดลอกไม่ได้ ข้อความอยู่ในช่องด้านล่าง")})}
   else if(t.id==="mcopy"){const c=btoa(unescape(encodeURIComponent(JSON.stringify(MENU))));$("mcode").value=c;navigator.clipboard?.writeText(c).then(()=>toast("คัดลอกแล้ว ส่งให้เครื่องอื่นได้เลย"),()=>{$("mcode").select();toast("กดค้างที่ช่องแล้วเลือกคัดลอก")})}
   else if(t.id==="mpaste"){try{const m=JSON.parse(decodeURIComponent(escape(atob($("mcode").value.trim()))));const r=cleanMenu(m);if(typeof r==="string")throw r;applyMenu(r,"รับเมนูจากเครื่องอื่น");$("menubox").hidden=true;toast("ใช้เมนูใหม่แล้ว")}catch(e){$("merr").textContent="รหัสเมนูไม่ถูกต้อง"}}
@@ -440,19 +450,27 @@ document.addEventListener("click",e=>{
   else if(t.id==="gno")$("gatebox").hidden=true;
   else if(t.dataset.why){const u=cust(),b=u.b[delk];if(b){u.b.splice(delk,1);save();render();log("ลบตะกร้า",`คิว ${u.q} #${b.no} ${b.item} ${b.size} ${b.w}กก. ${b.price}฿ · เหตุผล: ${t.dataset.why}${appr&&appr!==me?" · อนุมัติโดย "+appr:""}`);push({k:"del",day:today(),q:u.q,no:b.no,why:t.dataset.why})}$("delbox").hidden=true}
   else if(t.id==="delno")$("delbox").hidden=true;
-  else if(t.id==="ssave"){const v=$("surl").value.trim();if(v&&!/^https:\/\/script\.google\.com\//.test(v)){$("sstat").textContent="ลิงก์ต้องขึ้นต้นด้วย https://script.google.com/";return}SET.url=v;sv("seafood-settings-v1",SET);log("ตั้งลิงก์ Google Sheets",v?"ตั้งค่า":"ลบลิงก์");stat()}
+  else if(t.id==="ssave"){const v=$("surl").value.trim();if(v&&!/^https:\/\/script\.google\.com\//.test(v)){$("sstat").textContent="ลิงก์ต้องขึ้นต้นด้วย https://script.google.com/";return}const changed=SET.url!==v;SET.url=v;SET.key=$("skey").value.trim();sv("seafood-settings-v1",SET);if(changed)log("ตั้งลิงก์ Google Sheets",v?"ตั้งค่า":"ลบลิงก์");stat();loadMenu()}
+  else if(t.id==="slink"){if(!SET.url){$("sstat").textContent="ใส่ลิงก์ Google Sheets ก่อน";return}const l=location.origin+location.pathname+"?s="+encodeURIComponent(SET.url);navigator.clipboard?.writeText(l).then(()=>toast("คัดลอกแล้ว ส่งทาง LINE ให้เครื่องอื่นเปิดใน Chrome ครั้งเดียว"),()=>{$("mcode").value=l;toast("คัดลอกไม่ได้")})}
 });
 $("weight").addEventListener("input",calc);
 $("ew").addEventListener("input",drawEdit);
 $("menubox").addEventListener("input",menuField);
-fetch("menu.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(g=>{
-  if(!g||!g.updated)return;let seen=null;try{seen=localStorage.getItem("seafood-menu-gh")}catch(e){}
-  if(seen===g.updated)return;const r=cleanMenu(g);if(typeof r==="string")return;r.updated=g.updated;
+function takeMenu(g,src){
+  if(!g||!g.updated||!g.items)return false;let seen=null;try{seen=localStorage.getItem("seafood-menu-gh")}catch(e){}
+  if(seen===g.updated)return true;const r=cleanMenu(g);if(typeof r==="string")return false;r.updated=g.updated;
   let local=null;try{local=localStorage.getItem("seafood-menu-local")}catch(e){}
   if(local){try{localStorage.setItem("seafood-menu-backup",localStorage.getItem("seafood-menu-v1"))}catch(e){}}
-  applyMenu(r,"โหลดเมนูจาก GitHub");try{localStorage.setItem("seafood-menu-gh",g.updated);localStorage.removeItem("seafood-menu-local")}catch(e){}
-  if(seen)toast("อัปเดตเมนูใหม่จาก GitHub แล้ว");
-}).catch(()=>{});
+  applyMenu(r,"โหลดเมนูจาก "+src);try{localStorage.setItem("seafood-menu-gh",g.updated);localStorage.removeItem("seafood-menu-local")}catch(e){}
+  if(seen)toast("อัปเดตเมนูใหม่แล้ว");return true}
+const getJ=u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+async function loadMenu(){
+  if(SET.url){const g=await getJ(SET.url+"?menu=1");if(g&&g.items){takeMenu(g,"Google Sheets");return}}
+  takeMenu(await getJ("menu.json"),"GitHub");
+}
+{const q=new URLSearchParams(location.search).get("s");if(q&&/^https:\/\/script\.google\.com\//.test(q)){SET.url=q;sv("seafood-settings-v1",SET);history.replaceState(null,"",location.pathname);setTimeout(()=>toast("ตั้งค่าเครื่องนี้เรียบร้อย"),500)}}
+loadMenu();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadMenu()});
 $("gpin").addEventListener("input",e=>{const v=e.target.value;if(v.length<4)return;const a=staff.find(x=>x.admin&&x.pin===v);if(a){$("gatebox").hidden=true;const f=gcb;gcb=null;f&&f(a.name)}else{$("gerr").textContent="รหัสไม่ถูก";e.target.value=""}});
 $("mg").addEventListener("toggle",()=>{if($("mg").open&&staff.some(x=>x.admin)&&!$("mg").dataset.ok){$("mg").open=false;gate("จัดการพนักงานและตั้งค่า",a=>{$("mg").dataset.ok=1;$("mg").open=true;setTimeout(()=>delete $("mg").dataset.ok,60000)})}});
 $("pin").addEventListener("input",e=>{const v=e.target.value;if(v.length<4||!pick)return;if(v===pick.pin)login(pick.name);else{$("perr").textContent="รหัสไม่ถูก";e.target.value=""}});
