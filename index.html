@@ -98,6 +98,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
     <input id="npin" type="password" inputmode="numeric" maxlength="4" placeholder="ตั้งรหัส 4 หลัก" aria-label="รหัสพนักงานใหม่">
     <label class="chk"><input type="checkbox" id="nadm"> เป็นหัวหน้า (แก้/ลบรายการ จัดการพนักงานได้)</label>
     <button id="nadd" class="pr">+ เพิ่มพนักงาน</button><p class="err" id="nerr"></p>
+    <p style="margin-top:20px">วิธีพิมพ์</p>
+    <div class="grid" id="pmode"></div>
     <p style="margin-top:20px">ลิงก์ Google Sheets (Web app URL จาก Apps Script)</p>
     <input id="surl" placeholder="https://script.google.com/macros/s/.../exec" aria-label="ลิงก์ Google Sheets" style="letter-spacing:0;font-size:15px">
     <button id="ssave" class="pr">บันทึกลิงก์</button><p class="note" id="sstat"></p>
@@ -202,6 +204,7 @@ function showLogin(){
   $("login").hidden=false;$("pinrow").hidden=true;pick=null;
   $("slist").innerHTML=staff.length?staff.map((x,k)=>`<button data-st="${k}">${esc(x.name)}${x.admin?'<span class="adm">หัวหน้า</span>':""}</button>`).join(""):'<p class="note">ยังไม่มีพนักงาน เพิ่มชื่อแรกด้านล่าง</p>';
   $("mlist").innerHTML=staff.map((x,k)=>`<div class="mrow"><span>${esc(x.name)}${x.admin?'<span class="adm">หัวหน้า</span>':""}</span><button data-rm="${k}">ลบ</button></div>`).join("");
+  $("pmode").innerHTML=[["rawbt","RawBT (เครื่องพิมพ์ใบเสร็จ)"],["system","หน้าพิมพ์ของ Android"]].map(([k,l])=>`<button class="pick ${(useRaw()?"rawbt":"system")===k?"on":""}" data-pm="${k}">${l}</button>`).join("");
   $("mg").open=!staff.length;$("nadm").checked=!staff.length;$("surl").value=SET.url;stat();
 }
 function login(n){me=n;log("เข้าระบบ",n);try{sessionStorage.setItem("seafood-me",n)}catch(e){}$("login").hidden=true;$("me").textContent="ผู้ทำบิล: "+n+" · ออก"}
@@ -301,7 +304,15 @@ function draw(lines){
 }
 let dl=null;
 const inClaude=!!window.claude;
+const useRaw=()=>SET.pm?SET.pm==="rawbt":/Android/i.test(navigator.userAgent);
+function escpos(cv){
+  const W=cv.width,H=cv.height,bw=W/8,d=cv.getContext("2d").getImageData(0,0,W,H).data,out=[0x1b,0x40];
+  for(let y0=0;y0<H;y0+=128){const h=Math.min(128,H-y0);out.push(0x1d,0x76,0x30,0,bw&255,bw>>8,h&255,h>>8);
+    for(let y=y0;y<y0+h;y++)for(let b=0;b<bw;b++){let v=0;for(let i=0;i<8;i++){const o=((y*W)+b*8+i)*4;if(d[o]*.3+d[o+1]*.59+d[o+2]*.11<160)v|=128>>i}out.push(v)}}
+  out.push(0x1b,0x64,4,0x1d,0x56,1);
+  let bin="";for(let i=0;i<out.length;i+=8192)bin+=String.fromCharCode.apply(null,out.slice(i,i+8192));return btoa(bin)}
 function out(cv,name){
+  if(!inClaude&&useRaw()){location.href="intent:base64,"+escpos(cv)+"#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;";return}
   if(!inClaude){
     const p=$("pcv");p.width=cv.width;p.height=cv.height;p.getContext("2d").drawImage(cv,0,0);
     try{window.print()}catch(e){toast("สั่งพิมพ์ไม่ได้")}
@@ -359,6 +370,7 @@ document.addEventListener("click",e=>{
   else if(t.dataset.em){ed.method=t.dataset.em;drawEdit()}
   else if(t.id==="esave"){saveEdit()}
   else if(t.id==="eno")$("editbox").hidden=true;
+  else if(t.dataset.pm){SET.pm=t.dataset.pm;sv("seafood-settings-v1",SET);log("ตั้งวิธีพิมพ์",t.dataset.pm);showLogin();$("mg").open=true}
   else if(t.id==="gno")$("gatebox").hidden=true;
   else if(t.dataset.why){const u=cust(),b=u.b[delk];if(b){u.b.splice(delk,1);save();render();log("ลบตะกร้า",`คิว ${u.q} #${b.no} ${b.item} ${b.size} ${b.w}กก. ${b.price}฿ · เหตุผล: ${t.dataset.why}${appr&&appr!==me?" · อนุมัติโดย "+appr:""}`);push({k:"del",day:today(),q:u.q,no:b.no,why:t.dataset.why})}$("delbox").hidden=true}
   else if(t.id==="delno")$("delbox").hidden=true;
