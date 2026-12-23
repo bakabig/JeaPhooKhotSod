@@ -20,6 +20,7 @@ h1{font-size:22px;margin:0;line-height:1.1}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chips button{min-height:44px;font-size:14px}
 #pa{display:none}
 #menubox{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:20px 16px}#menubox .box{max-width:640px;margin:0 auto}
+.ghl{display:block;text-align:center;margin-top:8px;padding:12px;border-radius:12px;border:2px solid var(--line);color:var(--ink);text-decoration:none}
 #menubox h3{margin:20px 0 8px}#menubox input{font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 .mi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
 .mr{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;gap:6px;margin-top:6px;align-items:center}
@@ -149,6 +150,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   <button id="maddm" style="width:100%">+ เพิ่มวิธีทำ</button>
   <p class="err" id="merr"></p>
   <button id="msave" class="add">บันทึกเมนู</button>
+  <div id="ghbox" class="mi" style="margin-top:14px" hidden>
+    <b>ส่งเมนูนี้ให้ทุกเครื่อง (ผ่าน GitHub)</b>
+    <p class="note">1. กดคัดลอก 2. เปิดหน้าแก้ไฟล์ 3. ลบข้อความเดิมทั้งหมด วางของใหม่ 4. กด Commit changes แล้วรอ 1 ถึง 2 นาที ทุกเครื่องจะได้เมนูใหม่ตอนเปิดหน้าเว็บ</p>
+    <button id="ghcopy" class="pr" style="width:100%">1. คัดลอกเมนู</button>
+    <a class="ghl" href="https://github.com/bakabig/JeaPhooKhotSod/edit/main/menu.json" target="_blank" rel="noopener">2. เปิดหน้าแก้ไฟล์ใน GitHub</a>
+  </div>
   <details style="margin-top:20px"><summary>ส่งเมนูไปมือถือเครื่องอื่น</summary>
     <p class="note">กด "คัดลอกรหัสเมนู" แล้วส่งให้เครื่องอื่นทาง LINE จากนั้นที่เครื่องนั้นวางรหัสในช่องนี้แล้วกด "ใช้รหัสเมนูนี้"</p>
     <button id="mcopy" style="width:100%">คัดลอกรหัสเมนู</button>
@@ -349,7 +356,7 @@ function out(cv,name){
   cv.toBlob(blob=>dl.save({filename:name,data:blob}).then(()=>toast("ในแอป Claude พิมพ์ตรงไม่ได้ จึงบันทึกเป็นรูปให้แทน"),e=>toast(e&&e.code==="declined"?"ยกเลิกแล้ว":"บันทึกไม่สำเร็จ")),"image/png");
 }
 let delk=-1,appr=null,ed=null,mw=null;
-function openMenu(){mw=JSON.parse(JSON.stringify(MENU));$("merr").textContent="";drawMenu();$("menubox").hidden=false}
+function openMenu(){mw=JSON.parse(JSON.stringify(MENU));let l=null;try{l=localStorage.getItem("seafood-menu-local")}catch(e){}$("ghbox").hidden=!l;$("merr").textContent="";drawMenu();$("menubox").hidden=false}
 function drawMenu(){
   const v=x=>esc(x??"");
   $("mitems").innerHTML=mw.items.map((it,i)=>`<div class="mi"><div class="mr"><input data-mf="i.${i}.name" value="${v(it.name)}" placeholder="ชื่อรายการ" aria-label="ชื่อรายการ"><span></span><button data-mx="i.${i}" aria-label="ลบรายการ">✕</button></div>
@@ -425,7 +432,8 @@ document.addEventListener("click",e=>{
   else if(t.id==="maddm"){mw.methods.push({name:"",extra:0,station:""});drawMenu()}
   else if(t.dataset.madds!==undefined){mw.items[+t.dataset.madds].sizes.push(["",""]);drawMenu()}
   else if(t.dataset.mx){const p=t.dataset.mx.split(".");if(p[0]==="i")mw.items.splice(+p[1],1);else if(p[0]==="s")mw.items[+p[1]].sizes.splice(+p[2],1);else mw.methods.splice(+p[1],1);drawMenu()}
-  else if(t.id==="msave"){const r=cleanMenu(mw);if(typeof r==="string"){$("merr").textContent=r;return}applyMenu(r,"แก้เมนู"+(appr&&appr!==me?" (อนุมัติโดย "+appr+")":""));$("menubox").hidden=true;toast("บันทึกเมนูแล้ว")}
+  else if(t.id==="msave"){const r=cleanMenu(mw);if(typeof r==="string"){$("merr").textContent=r;return}r.updated=new Date().toISOString();applyMenu(r,"แก้เมนู"+(appr&&appr!==me?" (อนุมัติโดย "+appr+")":""));try{localStorage.setItem("seafood-menu-local","1")}catch(e){}$("ghbox").hidden=false;$("ghbox").scrollIntoView({behavior:"smooth"});toast("บันทึกในเครื่องนี้แล้ว อย่าลืมส่งขึ้น GitHub")}
+  else if(t.id==="ghcopy"){const j=JSON.stringify({updated:MENU.updated||new Date().toISOString(),methods:MENU.methods,items:MENU.items},null,1);navigator.clipboard?.writeText(j).then(()=>toast("คัดลอกแล้ว ไปวางใน GitHub ได้เลย"),()=>{$("mcode").value=j;toast("คัดลอกไม่ได้ ข้อความอยู่ในช่องด้านล่าง")})}
   else if(t.id==="mcopy"){const c=btoa(unescape(encodeURIComponent(JSON.stringify(MENU))));$("mcode").value=c;navigator.clipboard?.writeText(c).then(()=>toast("คัดลอกแล้ว ส่งให้เครื่องอื่นได้เลย"),()=>{$("mcode").select();toast("กดค้างที่ช่องแล้วเลือกคัดลอก")})}
   else if(t.id==="mpaste"){try{const m=JSON.parse(decodeURIComponent(escape(atob($("mcode").value.trim()))));const r=cleanMenu(m);if(typeof r==="string")throw r;applyMenu(r,"รับเมนูจากเครื่องอื่น");$("menubox").hidden=true;toast("ใช้เมนูใหม่แล้ว")}catch(e){$("merr").textContent="รหัสเมนูไม่ถูกต้อง"}}
   else if(t.id==="mreset"){if(t.dataset.sure){mw=JSON.parse(JSON.stringify(MENU0));drawMenu();delete t.dataset.sure;t.textContent="กลับไปใช้เมนูเริ่มต้น";$("merr").textContent="โหลดเมนูเริ่มต้นแล้ว กดบันทึกเพื่อใช้"}else{t.dataset.sure=1;t.textContent="กดอีกครั้งเพื่อยืนยัน"}}
@@ -437,6 +445,14 @@ document.addEventListener("click",e=>{
 $("weight").addEventListener("input",calc);
 $("ew").addEventListener("input",drawEdit);
 $("menubox").addEventListener("input",menuField);
+fetch("menu.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(g=>{
+  if(!g||!g.updated)return;let seen=null;try{seen=localStorage.getItem("seafood-menu-gh")}catch(e){}
+  if(seen===g.updated)return;const r=cleanMenu(g);if(typeof r==="string")return;r.updated=g.updated;
+  let local=null;try{local=localStorage.getItem("seafood-menu-local")}catch(e){}
+  if(local){try{localStorage.setItem("seafood-menu-backup",localStorage.getItem("seafood-menu-v1"))}catch(e){}}
+  applyMenu(r,"โหลดเมนูจาก GitHub");try{localStorage.setItem("seafood-menu-gh",g.updated);localStorage.removeItem("seafood-menu-local")}catch(e){}
+  if(seen)toast("อัปเดตเมนูใหม่จาก GitHub แล้ว");
+}).catch(()=>{});
 $("gpin").addEventListener("input",e=>{const v=e.target.value;if(v.length<4)return;const a=staff.find(x=>x.admin&&x.pin===v);if(a){$("gatebox").hidden=true;const f=gcb;gcb=null;f&&f(a.name)}else{$("gerr").textContent="รหัสไม่ถูก";e.target.value=""}});
 $("mg").addEventListener("toggle",()=>{if($("mg").open&&staff.some(x=>x.admin)&&!$("mg").dataset.ok){$("mg").open=false;gate("จัดการพนักงานและตั้งค่า",a=>{$("mg").dataset.ok=1;$("mg").open=true;setTimeout(()=>delete $("mg").dataset.ok,60000)})}});
 $("pin").addEventListener("input",e=>{const v=e.target.value;if(v.length<4||!pick)return;if(v===pick.pin)login(pick.name);else{$("perr").textContent="รหัสไม่ถูก";e.target.value=""}});
