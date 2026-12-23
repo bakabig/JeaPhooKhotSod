@@ -19,6 +19,12 @@ h1{font-size:22px;margin:0;line-height:1.1}
 .cust input{font:inherit;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chips button{min-height:44px;font-size:14px}
 #pa{display:none}
+#menubox{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:20px 16px}#menubox .box{max-width:640px;margin:0 auto}
+#menubox h3{margin:20px 0 8px}#menubox input{font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.mi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
+.mr{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;gap:6px;margin-top:6px;align-items:center}
+.mr3{grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr) 44px}.mr button{min-height:44px;padding:0}
+.mi .sm{min-height:40px;font-size:14px;margin-top:6px}
 .modal{position:fixed;inset:0;background:#000a;z-index:10;display:grid;place-items:end center;padding:16px;overflow:auto}
 .modal input{width:100%;font:inherit;font-size:22px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 .chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}.chk input{width:22px!important;height:22px;margin:0!important}
@@ -98,6 +104,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
     <input id="npin" type="password" inputmode="numeric" maxlength="4" placeholder="ตั้งรหัส 4 หลัก" aria-label="รหัสพนักงานใหม่">
     <label class="chk"><input type="checkbox" id="nadm"> เป็นหัวหน้า (แก้/ลบรายการ จัดการพนักงานได้)</label>
     <button id="nadd" class="pr">+ เพิ่มพนักงาน</button><p class="err" id="nerr"></p>
+    <button id="mopen" class="pr" style="width:100%;margin-top:20px">จัดการเมนู ราคา และวิธีทำ</button>
     <p style="margin-top:20px">วิธีพิมพ์</p>
     <div class="grid" id="pmode"></div>
     <p style="margin-top:20px">ลิงก์ Google Sheets (Web app URL จาก Apps Script)</p>
@@ -134,6 +141,22 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   </section>
 </main>
 <div id="msg" role="status"></div>
+<div id="menubox" hidden><div class="box">
+  <div class="rh"><h2 class="lt">จัดการเมนู</h2><button id="mclose">ปิด</button></div>
+  <h3>รายการ (ราคาต่อกิโล)</h3><div id="mitems"></div>
+  <button id="maddi" style="width:100%">+ เพิ่มรายการ</button>
+  <h3>วิธีทำ</h3><div id="mmeth"></div>
+  <button id="maddm" style="width:100%">+ เพิ่มวิธีทำ</button>
+  <p class="err" id="merr"></p>
+  <button id="msave" class="add">บันทึกเมนู</button>
+  <details style="margin-top:20px"><summary>ส่งเมนูไปมือถือเครื่องอื่น</summary>
+    <p class="note">กด "คัดลอกรหัสเมนู" แล้วส่งให้เครื่องอื่นทาง LINE จากนั้นที่เครื่องนั้นวางรหัสในช่องนี้แล้วกด "ใช้รหัสเมนูนี้"</p>
+    <button id="mcopy" style="width:100%">คัดลอกรหัสเมนู</button>
+    <textarea id="mcode" rows="3" aria-label="รหัสเมนู" style="width:100%;margin-top:8px;font:inherit;font-size:14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px"></textarea>
+    <button id="mpaste" style="width:100%">ใช้รหัสเมนูนี้</button>
+  </details>
+  <button id="mreset" style="width:100%;margin-top:20px">กลับไปใช้เมนูเริ่มต้น</button>
+</div></div>
 <div id="gatebox" class="modal" hidden><div class="box">
   <h2 class="lt">ต้องให้หัวหน้ายืนยัน</h2><p id="gatewhy"></p>
   <input id="gpin" type="password" inputmode="numeric" maxlength="4" placeholder="รหัสหัวหน้า" aria-label="รหัสหัวหน้า"><p class="err" id="gerr"></p>
@@ -158,7 +181,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
 <div id="pa"><canvas id="pcv"></canvas></div>
 <script>
 {
-const MENU={
+const MENU0={
   methods:[{id:"grill",name:"เผา",extra:0,station:"เตาเผา"},{id:"fry",name:"ทอด",extra:0,station:"จุดทอด"}],
   items:[
     {id:"squid_hom",name:"ปลาหมึกหอม",sizes:[["เล็ก",250],["ใหญ่",300]]},
@@ -166,6 +189,7 @@ const MENU={
     {id:"shrimp",name:"กุ้ง",sizes:[["เล็ก",250],["กลาง",350],["ใหญ่",450]]},
     {id:"crab",name:"ปู",sizes:[["เล็ก",450],["กลาง",550],["ใหญ่",650]]}
   ]};
+let MENU=MENU0;try{const m=JSON.parse(localStorage.getItem("seafood-menu-v1")||"null");if(m&&m.items&&m.methods)MENU=m}catch(e){}
 const $=i=>document.getElementById(i);
 const st={item:null,size:null,method:"grill"};
 const KEY="seafood-queue-v1";
@@ -324,8 +348,30 @@ function out(cv,name){
   if(!dl){toast("ในแอป Claude สั่งพิมพ์ตรงไม่ได้ ใช้ลิงก์เว็บจริงแทน");return}
   cv.toBlob(blob=>dl.save({filename:name,data:blob}).then(()=>toast("ในแอป Claude พิมพ์ตรงไม่ได้ จึงบันทึกเป็นรูปให้แทน"),e=>toast(e&&e.code==="declined"?"ยกเลิกแล้ว":"บันทึกไม่สำเร็จ")),"image/png");
 }
-let delk=-1,appr=null,ed=null;
-function openEdit(k){const b=cust().b[k],it=MENU.items.find(i=>i.name===b.item);ed={k,it,size:Math.max(0,it.sizes.findIndex(s=>s[0]===b.size)),method:(MENU.methods.find(m=>m.name===b.method)||MENU.methods[0]).id};
+let delk=-1,appr=null,ed=null,mw=null;
+function openMenu(){mw=JSON.parse(JSON.stringify(MENU));$("merr").textContent="";drawMenu();$("menubox").hidden=false}
+function drawMenu(){
+  const v=x=>esc(x??"");
+  $("mitems").innerHTML=mw.items.map((it,i)=>`<div class="mi"><div class="mr"><input data-mf="i.${i}.name" value="${v(it.name)}" placeholder="ชื่อรายการ" aria-label="ชื่อรายการ"><span></span><button data-mx="i.${i}" aria-label="ลบรายการ">✕</button></div>
+    ${it.sizes.map((z,j)=>`<div class="mr"><input data-mf="s.${i}.${j}.0" value="${v(z[0])}" placeholder="ขนาด" aria-label="ขนาด"><input data-mf="s.${i}.${j}.1" value="${v(z[1])}" inputmode="decimal" placeholder="บาท/กก." aria-label="ราคาต่อกิโล"><button data-mx="s.${i}.${j}" aria-label="ลบขนาด">✕</button></div>`).join("")}
+    <button class="sm" data-madds="${i}">+ เพิ่มขนาด</button></div>`).join("");
+  $("mmeth").innerHTML='<div class="mr mr3 note"><span>ชื่อวิธีทำ</span><span>ค่าทำ</span><span>ส่งไปที่</span><span></span></div>'+mw.methods.map((m,i)=>`<div class="mr mr3"><input data-mf="m.${i}.name" value="${v(m.name)}" placeholder="เช่น นึ่ง" aria-label="ชื่อวิธีทำ"><input data-mf="m.${i}.extra" value="${v(m.extra)}" inputmode="decimal" placeholder="0" aria-label="ค่าทำ"><input data-mf="m.${i}.station" value="${v(m.station)}" placeholder="เช่น จุดนึ่ง" aria-label="ส่งไปที่"><button data-mx="m.${i}" aria-label="ลบวิธีทำ">✕</button></div>`).join("");
+}
+function menuField(e){const f=e.target.dataset.mf;if(!f)return;const p=f.split("."),val=e.target.value;
+  if(p[0]==="i")mw.items[+p[1]].name=val;else if(p[0]==="s")mw.items[+p[1]].sizes[+p[2]][+p[3]]=p[3]==="1"?val:val;else mw.methods[+p[1]][p[2]]=val}
+function cleanMenu(m){
+  const items=m.items.map(it=>({id:it.id||"i"+Date.now()+Math.random().toString(36).slice(2,6),name:String(it.name).trim(),sizes:it.sizes.map(z=>[String(z[0]).trim(),parseFloat(z[1])])}));
+  const methods=m.methods.map(x=>({id:x.id||"m"+Date.now()+Math.random().toString(36).slice(2,6),name:String(x.name).trim(),extra:parseFloat(x.extra)||0,station:String(x.station||"").trim()||String(x.name).trim()}));
+  if(!items.length)return"ต้องมีอย่างน้อย 1 รายการ";if(!methods.length)return"ต้องมีอย่างน้อย 1 วิธีทำ";
+  for(const it of items){if(!it.name)return"มีรายการที่ยังไม่ใส่ชื่อ";if(!it.sizes.length)return it.name+": ต้องมีอย่างน้อย 1 ขนาด";
+    for(const z of it.sizes){if(!z[0])return it.name+": มีขนาดที่ยังไม่ใส่ชื่อ";if(!(z[1]>0))return it.name+" "+z[0]+": ราคาต้องมากกว่า 0"}}
+  for(const x of methods){if(!x.name)return"มีวิธีทำที่ยังไม่ใส่ชื่อ";if(x.extra<0)return x.name+": ค่าทำติดลบไม่ได้"}
+  if(new Set(items.map(i=>i.name)).size<items.length)return"มีชื่อรายการซ้ำกัน";
+  return{items,methods}}
+function applyMenu(m,why){MENU=m;try{localStorage.setItem("seafood-menu-v1",JSON.stringify(m))}catch(e){}
+  if(!MENU.items.some(i=>i.id===st.item)){st.item=null;st.size=null}if(!MENU.methods.some(x=>x.id===st.method))st.method=MENU.methods[0].id;
+  log(why,MENU.items.map(i=>i.name+" "+i.sizes.map(z=>z[0]+" "+z[1]).join("/")).join(", ")+" | "+MENU.methods.map(x=>x.name+" +"+x.extra).join(", "));render()}
+function openEdit(k){const b=cust().b[k];let it=MENU.items.find(i=>i.name===b.item)||{name:b.item,sizes:[[b.size,b.ppk]]};if(!it.sizes.some(s=>s[0]===b.size))it={...it,sizes:[[b.size,b.ppk],...it.sizes]};ed={k,it,size:Math.max(0,it.sizes.findIndex(s=>s[0]===b.size)),method:(MENU.methods.find(m=>m.name===b.method)||MENU.methods[0]).id};
   $("ewhat").textContent=`#${b.no} ${b.item}`;$("ew").value=b.w;drawEdit();$("editbox").hidden=false}
 function edCalc(){const[sz,ppk]=ed.it.sizes[ed.size],m=MENU.methods.find(x=>x.id===ed.method),w=parseFloat($("ew").value);return w>0?{size:sz,ppk,w,method:m.name,station:m.station,price:Math.round(w*ppk+m.extra)}:null}
 function drawEdit(){
@@ -373,6 +419,16 @@ document.addEventListener("click",e=>{
   else if(t.id==="esave"){saveEdit()}
   else if(t.id==="eno")$("editbox").hidden=true;
   else if(t.dataset.pm){SET.pm=t.dataset.pm;sv("seafood-settings-v1",SET);log("ตั้งวิธีพิมพ์",t.dataset.pm);showLogin();$("mg").open=true}
+  else if(t.id==="mopen")gate("จัดการเมนู",a=>{appr=a;openMenu()});
+  else if(t.id==="mclose")$("menubox").hidden=true;
+  else if(t.id==="maddi"){mw.items.push({name:"",sizes:[["",""]]});drawMenu()}
+  else if(t.id==="maddm"){mw.methods.push({name:"",extra:0,station:""});drawMenu()}
+  else if(t.dataset.madds!==undefined){mw.items[+t.dataset.madds].sizes.push(["",""]);drawMenu()}
+  else if(t.dataset.mx){const p=t.dataset.mx.split(".");if(p[0]==="i")mw.items.splice(+p[1],1);else if(p[0]==="s")mw.items[+p[1]].sizes.splice(+p[2],1);else mw.methods.splice(+p[1],1);drawMenu()}
+  else if(t.id==="msave"){const r=cleanMenu(mw);if(typeof r==="string"){$("merr").textContent=r;return}applyMenu(r,"แก้เมนู"+(appr&&appr!==me?" (อนุมัติโดย "+appr+")":""));$("menubox").hidden=true;toast("บันทึกเมนูแล้ว")}
+  else if(t.id==="mcopy"){const c=btoa(unescape(encodeURIComponent(JSON.stringify(MENU))));$("mcode").value=c;navigator.clipboard?.writeText(c).then(()=>toast("คัดลอกแล้ว ส่งให้เครื่องอื่นได้เลย"),()=>{$("mcode").select();toast("กดค้างที่ช่องแล้วเลือกคัดลอก")})}
+  else if(t.id==="mpaste"){try{const m=JSON.parse(decodeURIComponent(escape(atob($("mcode").value.trim()))));const r=cleanMenu(m);if(typeof r==="string")throw r;applyMenu(r,"รับเมนูจากเครื่องอื่น");$("menubox").hidden=true;toast("ใช้เมนูใหม่แล้ว")}catch(e){$("merr").textContent="รหัสเมนูไม่ถูกต้อง"}}
+  else if(t.id==="mreset"){if(t.dataset.sure){mw=JSON.parse(JSON.stringify(MENU0));drawMenu();delete t.dataset.sure;t.textContent="กลับไปใช้เมนูเริ่มต้น";$("merr").textContent="โหลดเมนูเริ่มต้นแล้ว กดบันทึกเพื่อใช้"}else{t.dataset.sure=1;t.textContent="กดอีกครั้งเพื่อยืนยัน"}}
   else if(t.id==="gno")$("gatebox").hidden=true;
   else if(t.dataset.why){const u=cust(),b=u.b[delk];if(b){u.b.splice(delk,1);save();render();log("ลบตะกร้า",`คิว ${u.q} #${b.no} ${b.item} ${b.size} ${b.w}กก. ${b.price}฿ · เหตุผล: ${t.dataset.why}${appr&&appr!==me?" · อนุมัติโดย "+appr:""}`);push({k:"del",day:today(),q:u.q,no:b.no,why:t.dataset.why})}$("delbox").hidden=true}
   else if(t.id==="delno")$("delbox").hidden=true;
@@ -380,6 +436,7 @@ document.addEventListener("click",e=>{
 });
 $("weight").addEventListener("input",calc);
 $("ew").addEventListener("input",drawEdit);
+$("menubox").addEventListener("input",menuField);
 $("gpin").addEventListener("input",e=>{const v=e.target.value;if(v.length<4)return;const a=staff.find(x=>x.admin&&x.pin===v);if(a){$("gatebox").hidden=true;const f=gcb;gcb=null;f&&f(a.name)}else{$("gerr").textContent="รหัสไม่ถูก";e.target.value=""}});
 $("mg").addEventListener("toggle",()=>{if($("mg").open&&staff.some(x=>x.admin)&&!$("mg").dataset.ok){$("mg").open=false;gate("จัดการพนักงานและตั้งค่า",a=>{$("mg").dataset.ok=1;$("mg").open=true;setTimeout(()=>delete $("mg").dataset.ok,60000)})}});
 $("pin").addEventListener("input",e=>{const v=e.target.value;if(v.length<4||!pick)return;if(v===pick.pin)login(pick.name);else{$("perr").textContent="รหัสไม่ถูก";e.target.value=""}});
