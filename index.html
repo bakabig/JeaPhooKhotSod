@@ -95,6 +95,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   <div class="rh"><h2 class="lt">เคลียร์คิว</h2><button id="qclose">ปิด</button></div>
   <p class="note">คิวที่ยังเปิดอยู่ กด "เคลียร์" เมื่อลูกค้ารับของและจ่ายเงินแล้ว ยอดขายและประวัติยังเก็บไว้ครบ</p>
   <div id="qlist"></div>
+  <button id="qall" style="width:100%">เคลียร์ทุกคิวที่ค้าง</button>
+  <p class="note">เลขคิวเริ่มที่ 1 ใหม่อัตโนมัติทุกวัน ยอดของวันก่อนดูได้ในสรุปยอด</p>
   <h3>เคลียร์แล้ววันนี้</h3><div id="qdone"></div>
 </div></div>
 <div id="report" hidden><div class="box">
@@ -225,6 +227,7 @@ const tm=()=>new Date().toLocaleString("th-TH",{day:"numeric",month:"short",hour
 function qview(){
   const tot=c=>c.b.reduce((a,b)=>a+b.price,0),open=db.cs.filter(c=>!c.closed),done=db.cs.filter(c=>c.closed);
   $("qlist").innerHTML=open.length?open.map(c=>{const w=c.b.filter(b=>!b.done).length;return `<div class="qr"><div><b>${esc(who(c))}</b>${c.phone?` · ${esc(c.phone)}`:""}<br><span class="${w?"w":"ok"}">${c.b.length?(w?`รออยู่ ${w} จาก ${c.b.length} ตะกร้า`:`ได้ครบ ${c.b.length} ตะกร้า`):"ยังไม่มีตะกร้า"}</span></div><b>${baht(tot(c))}</b><div class="acts"><button data-qv="${c.q}">ดู</button><button class="pr" data-qc="${c.q}">${w?"เคลียร์ (ยังรอ "+w+")":"เคลียร์"}</button></div></div>`}).join(""):'<p class="note">ไม่มีคิวค้าง</p>';
+  $("qall").hidden=!open.length;
   $("qdone").innerHTML=done.length?done.slice().reverse().map(c=>`<div class="qd"><span>${esc(who(c))} · ${esc(c.closedAt||"")}${c.closedBy?" · "+esc(c.closedBy):""}</span><span>${baht(tot(c))} <button data-qr="${c.q}" style="min-height:36px;font-size:13px">เปิดคืน</button></span></div>`).join(""):'<p class="note">ยังไม่มี</p>';
 }
 function clearQ(q){const c=db.cs.find(x=>x.q===q);if(!c)return;c.closed=true;c.closedAt=tm();c.closedBy=me||"";
@@ -472,6 +475,9 @@ document.addEventListener("click",e=>{
   else if(t.id==="qclose")$("qbox").hidden=true;
   else if(t.dataset.qv){db.cur=+t.dataset.qv;save();$("qbox").hidden=true;showCust()}
   else if(t.dataset.qc){const c=db.cs.find(x=>x.q===+t.dataset.qc);if(c&&c.b.some(b=>!b.done)&&!t.dataset.sure){t.dataset.sure=1;t.textContent="ยังมีของรอ กดอีกครั้งเพื่อเคลียร์";return}clearQ(+t.dataset.qc);toast("เคลียร์คิวแล้ว")}
+  else if(t.id==="qall"){const o=db.cs.filter(c=>!c.closed);if(!o.length){toast("ไม่มีคิวค้าง");return}
+    if(!t.dataset.sure){t.dataset.sure=1;t.textContent=`กดอีกครั้งเพื่อเคลียร์ทั้ง ${o.length} คิว`;return}delete t.dataset.sure;t.textContent="เคลียร์ทุกคิวที่ค้าง";
+    const cur=db.cur;for(const c of o){if(c.q===cur&&!c.b.length&&o.length>1)continue;clearQ(c.q)}toast("เคลียร์ทุกคิวแล้ว")}
   else if(t.dataset.qr){const c=db.cs.find(x=>x.q===+t.dataset.qr);if(c){c.closed=false;log("เปิดคิวคืน",`คิว ${c.q}${c.name?" "+c.name:""}`);save();render();qview()}}
   else if(t.id==="gno")$("gatebox").hidden=true;
   else if(t.dataset.why){const u=cust(),b=u.b[delk];if(b){u.b.splice(delk,1);save();render();log("ลบตะกร้า",`คิว ${u.q} #${b.no} ${b.item} ${b.size} ${b.w}กก. ${b.price}฿ · เหตุผล: ${t.dataset.why}${appr&&appr!==me?" · อนุมัติโดย "+appr:""}`);push({k:"del",day:today(),q:u.q,no:b.no,why:t.dataset.why})}$("delbox").hidden=true}
