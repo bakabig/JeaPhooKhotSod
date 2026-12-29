@@ -19,6 +19,12 @@ h1{font-size:22px;margin:0;line-height:1.1}
 .cust input{font:inherit;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chips button{min-height:44px;font-size:14px}
 #pa{display:none}
+.hbs{flex-wrap:wrap}
+#qbox{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:20px 16px}#qbox .box{max-width:640px;margin:0 auto}
+.qr{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.qr .acts{grid-column:1/-1;display:flex;gap:8px}.qr .acts button{flex:1;min-height:44px}
+.qr .w{color:var(--coral);font-weight:600}.qr .ok{color:#1a9b5c;font-weight:600}
+.qd{font-size:14px;padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
 #menubox{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:20px 16px}#menubox .box{max-width:640px;margin:0 auto}
 .ghl{display:block;text-align:center;margin-top:8px;padding:12px;border-radius:12px;border:2px solid var(--line);color:var(--ink);text-decoration:none}
 #menubox h3{margin:20px 0 8px}#menubox input{font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
@@ -83,8 +89,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
 <body>
 <header>
   <div><h1>รับออเดอร์</h1><button id="me" class="who">–</button></div>
-  <div class="hbs"><button id="rep" class="hb">สรุปยอด</button><button id="newc" class="hb">+ ลูกค้าใหม่</button></div>
+  <div class="hbs"><button id="qopen" class="hb">เคลียร์คิว</button><button id="rep" class="hb">สรุปยอด</button><button id="newc" class="hb">+ ลูกค้าใหม่</button></div>
 </header>
+<div id="qbox" hidden><div class="box">
+  <div class="rh"><h2 class="lt">เคลียร์คิว</h2><button id="qclose">ปิด</button></div>
+  <p class="note">คิวที่ยังเปิดอยู่ กด "เคลียร์" เมื่อลูกค้ารับของและจ่ายเงินแล้ว ยอดขายและประวัติยังเก็บไว้ครบ</p>
+  <div id="qlist"></div>
+  <h3>เคลียร์แล้ววันนี้</h3><div id="qdone"></div>
+</div></div>
 <div id="report" hidden><div class="box">
   <div class="rh"><h2 class="lt">สรุปยอดขาย</h2><button id="rclose">ปิด</button></div>
   <select id="rday" aria-label="เลือกวัน"></select>
@@ -210,6 +222,14 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 const baht=n=>Math.round(n).toLocaleString("th-TH")+" ฿";
 const toast=t=>{const m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(m._t);m._t=setTimeout(()=>m.style.display="none",2600)};
 const tm=()=>new Date().toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+function qview(){
+  const tot=c=>c.b.reduce((a,b)=>a+b.price,0),open=db.cs.filter(c=>!c.closed),done=db.cs.filter(c=>c.closed);
+  $("qlist").innerHTML=open.length?open.map(c=>{const w=c.b.filter(b=>!b.done).length;return `<div class="qr"><div><b>${esc(who(c))}</b>${c.phone?` · ${esc(c.phone)}`:""}<br><span class="${w?"w":"ok"}">${c.b.length?(w?`รออยู่ ${w} จาก ${c.b.length} ตะกร้า`:`ได้ครบ ${c.b.length} ตะกร้า`):"ยังไม่มีตะกร้า"}</span></div><b>${baht(tot(c))}</b><div class="acts"><button data-qv="${c.q}">ดู</button><button class="pr" data-qc="${c.q}">${w?"เคลียร์ (ยังรอ "+w+")":"เคลียร์"}</button></div></div>`}).join(""):'<p class="note">ไม่มีคิวค้าง</p>';
+  $("qdone").innerHTML=done.length?done.slice().reverse().map(c=>`<div class="qd"><span>${esc(who(c))} · ${esc(c.closedAt||"")}${c.closedBy?" · "+esc(c.closedBy):""}</span><span>${baht(tot(c))} <button data-qr="${c.q}" style="min-height:36px;font-size:13px">เปิดคืน</button></span></div>`).join(""):'<p class="note">ยังไม่มี</p>';
+}
+function clearQ(q){const c=db.cs.find(x=>x.q===q);if(!c)return;c.closed=true;c.closedAt=tm();c.closedBy=me||"";
+  const w=c.b.filter(b=>!b.done).length;log("เคลียร์คิว",`คิว ${c.q}${c.name?" "+c.name:""} · ${c.b.length} ตะกร้า ${baht(c.b.reduce((a,b)=>a+b.price,0))}${w?` · ยังรอ ${w}`:""}`);
+  if(db.cur===q){const o=db.cs.find(x=>!x.closed);if(o){db.cur=o.q;save();showCust()}else newCust()}else{save();render()}qview()}
 function newCust(){const q=db.cs.length?db.cs[db.cs.length-1].q+1:1;db.cs.push({q,name:"",phone:"",b:[]});db.cur=q;save();showCust()}
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||"null")??d}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -267,7 +287,8 @@ function render(){
   const it=MENU.items.find(i=>i.id===st.item);
   $("sizes").innerHTML=it?it.sizes.map((s,k)=>`<button class="pick ${st.size===k?"on":""}" data-s="${k}">${s[0]}<small>${s[1]} ฿/กก.</small></button>`).join(""):'<span class="note">เลือกรายการก่อน</span>';
   $("methods").innerHTML=MENU.methods.map(m=>`<button class="pick ${st.method===m.id?"on":""}" data-m="${m.id}">${m.name}<small>${m.extra?("+"+m.extra+" ฿"):"ฟรี"} · ${m.station}</small></button>`).join("");
-  $("clist").innerHTML=db.cs.length>1?db.cs.map(c=>{const w=c.b.filter(b=>!b.done).length;return `<button class="${c.q===db.cur?"on":""}" data-c="${c.q}">${esc(who(c))}${w?` · รอ ${w}`:c.b.length?" · ครบ":""}</button>`}).join(""):"";
+  const open=db.cs.filter(c=>!c.closed||c.q===db.cur);$("clist").innerHTML=open.length>1?open.map(c=>{const w=c.b.filter(b=>!b.done).length;return `<button class="${c.q===db.cur?"on":""}" data-c="${c.q}">${esc(who(c))}${w?` · รอ ${w}`:c.b.length?" · ครบ":""}</button>`}).join(""):"";
+  $("qopen").textContent="เคลียร์คิว"+(db.cs.filter(c=>!c.closed).length?` (${db.cs.filter(c=>!c.closed).length})`:"");
   calc();list();
 }
 function current(){
@@ -447,6 +468,11 @@ document.addEventListener("click",e=>{
   else if(t.id==="mcopy"){const c=btoa(unescape(encodeURIComponent(JSON.stringify(MENU))));$("mcode").value=c;navigator.clipboard?.writeText(c).then(()=>toast("คัดลอกแล้ว ส่งให้เครื่องอื่นได้เลย"),()=>{$("mcode").select();toast("กดค้างที่ช่องแล้วเลือกคัดลอก")})}
   else if(t.id==="mpaste"){try{const m=JSON.parse(decodeURIComponent(escape(atob($("mcode").value.trim()))));const r=cleanMenu(m);if(typeof r==="string")throw r;applyMenu(r,"รับเมนูจากเครื่องอื่น");$("menubox").hidden=true;toast("ใช้เมนูใหม่แล้ว")}catch(e){$("merr").textContent="รหัสเมนูไม่ถูกต้อง"}}
   else if(t.id==="mreset"){if(t.dataset.sure){mw=JSON.parse(JSON.stringify(MENU0));drawMenu();delete t.dataset.sure;t.textContent="กลับไปใช้เมนูเริ่มต้น";$("merr").textContent="โหลดเมนูเริ่มต้นแล้ว กดบันทึกเพื่อใช้"}else{t.dataset.sure=1;t.textContent="กดอีกครั้งเพื่อยืนยัน"}}
+  else if(t.id==="qopen"){qview();$("qbox").hidden=false}
+  else if(t.id==="qclose")$("qbox").hidden=true;
+  else if(t.dataset.qv){db.cur=+t.dataset.qv;save();$("qbox").hidden=true;showCust()}
+  else if(t.dataset.qc){const c=db.cs.find(x=>x.q===+t.dataset.qc);if(c&&c.b.some(b=>!b.done)&&!t.dataset.sure){t.dataset.sure=1;t.textContent="ยังมีของรอ กดอีกครั้งเพื่อเคลียร์";return}clearQ(+t.dataset.qc);toast("เคลียร์คิวแล้ว")}
+  else if(t.dataset.qr){const c=db.cs.find(x=>x.q===+t.dataset.qr);if(c){c.closed=false;log("เปิดคิวคืน",`คิว ${c.q}${c.name?" "+c.name:""}`);save();render();qview()}}
   else if(t.id==="gno")$("gatebox").hidden=true;
   else if(t.dataset.why){const u=cust(),b=u.b[delk];if(b){u.b.splice(delk,1);save();render();log("ลบตะกร้า",`คิว ${u.q} #${b.no} ${b.item} ${b.size} ${b.w}กก. ${b.price}฿ · เหตุผล: ${t.dataset.why}${appr&&appr!==me?" · อนุมัติโดย "+appr:""}`);push({k:"del",day:today(),q:u.q,no:b.no,why:t.dataset.why})}$("delbox").hidden=true}
   else if(t.id==="delno")$("delbox").hidden=true;
@@ -478,7 +504,7 @@ $("cname").addEventListener("input",e=>{cust().name=e.target.value.trim();save()
 $("cphone").addEventListener("input",e=>{cust().phone=e.target.value.trim();save();render()});
 if(me){me=me;$("login").hidden=true;$("me").textContent="ผู้ทำบิล: "+me+" · ออก"}else showLogin();
 flush();
-if(!db.cs.length)newCust();else{if(!cust())db.cur=db.cs[db.cs.length-1].q;showCust()}
+if(!db.cs.length)newCust();else{if(!cust()||cust().closed){const o=db.cs.find(x=>!x.closed);if(o)db.cur=o.q;else{newCust();db.cur=db.cs[db.cs.length-1].q}}showCust()}
 if(inClaude)window.claude.use?.("downloads").then(d=>{dl=d}).catch(()=>{});
 }
 </script>
