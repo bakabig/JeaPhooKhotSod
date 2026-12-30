@@ -19,7 +19,6 @@ h1{font-size:22px;margin:0;line-height:1.1}
 .cust input{font:inherit;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chips button{min-height:44px;font-size:14px}
 #pa{display:none}
-body{zoom:1.2}
 .hbs{flex-wrap:wrap}
 #qbox{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:20px 16px}#qbox .box{max-width:640px;margin:0 auto}
 .qr{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
@@ -344,16 +343,18 @@ function ticket(b,c){
     ["l",22,`${b.ppk} ฿/กก.`,400],["hr"],["r",34,baht(b.price),700],["gap"]]);
 }
 function draw(lines){
-  const cv=$("cv"),W=384,x=cv.getContext("2d");
-  const H=lines.reduce((a,l)=>a+(l[0]==="hr"?18:l[0]==="gap"?30:l[0]==="qr"?230:l[1]*1.3),12);
+  const cv=$("cv"),W=384,x=cv.getContext("2d"),F=1.2;
+  const fit=(sz,wt,txt)=>{sz=Math.round(sz*F);x.font=`${wt} ${sz}px Prompt, sans-serif`;while(sz>14&&x.measureText(txt).width>W-20){sz--;x.font=`${wt} ${sz}px Prompt, sans-serif`}return sz};
+  const L=lines.map(l=>l[0]==="lr"?[l[0],fit(l[1],l[4]||400,l[2]+"   "+l[3]),l[2],l[3],l[4]||400]:l[0]==="hr"||l[0]==="gap"||l[0]==="qr"?l:[l[0],fit(l[1],l[3],l[2]),l[2],l[3]]);
+  const H=L.reduce((a,l)=>a+(l[0]==="hr"?18:l[0]==="gap"?30:l[0]==="qr"?230:l[1]*1.3),12);
   cv.width=W;cv.height=Math.ceil(H);
   x.fillStyle="#fff";x.fillRect(0,0,W,cv.height);x.fillStyle="#000";x.textBaseline="top";
   let y=6;
-  for(const l of lines){
+  for(const l of L){
     if(l[0]==="hr"){x.fillRect(8,y+8,W-16,3);y+=18;continue}
     if(l[0]==="gap"){y+=30;continue}
     if(l[0]==="qr"){const q=qrcode(0,"M");q.addData(l[1]);q.make();const n=q.getModuleCount(),m=Math.floor(210/n),o=(W-n*m)/2;for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(o+c*m,y+10+r*m,m,m);y+=230;continue}
-    if(l[0]==="lr"){const[,s,a,b,wt=400]=l;x.font=`${wt} ${s}px Prompt, sans-serif`;x.textAlign="left";x.fillText(a,10,y);x.textAlign="right";x.fillText(b,W-10,y);y+=s*1.3;continue}
+    if(l[0]==="lr"){const[,s,a,b,wt]=l;x.font=`${wt} ${s}px Prompt, sans-serif`;x.textAlign="left";x.fillText(a,10,y);x.textAlign="right";x.fillText(b,W-10,y);y+=s*1.3;continue}
     const[a,s,txt,wt]=l;x.font=`${wt} ${s}px Prompt, sans-serif`;
     x.textAlign=a==="c"?"center":a==="r"?"right":"left";
     x.fillText(txt,a==="c"?W/2:a==="r"?W-10:10,y);y+=s*1.3;
